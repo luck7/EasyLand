@@ -81,16 +81,18 @@ EasyLand/
 │   │   └── picking.ts        # 射线拾取：点击/悬停地块
 │   ├── data/
 │   │   ├── types.ts          # LandParcel / District / Building 等领域类型
-│   │   ├── mockData.ts       # 开发期 Mock 数据（真实数据源接入前）
+│   │   ├── mockData.ts       # 确定性 Mock 数据（1 区域 / 20 地块 / ~194 建筑）
+│   │   ├── validate.ts       # 数据校验（环闭合、评分范围、交叉引用）
 │   │   └── dataSource.ts     # 数据源抽象：Mock ↔ API 可切换
-│   ├── ui/                   # React 组件（工具栏、信息面板、图例、弹窗）
-│   │   ├── Toolbar.tsx
-│   │   ├── ParcelInfoPanel.tsx
-│   │   └── Legend.tsx
+│   ├── ui/                   # React 组件（图层、信息面板、图例）
+│   │   ├── LayerPanel.tsx    # 图层切换 + 用地图例
+│   │   └── ParcelInfoCard.tsx # 选中地块详情
 │   ├── state/                # UI 状态（Zustand，见 DESIGN.md）
 │   │   └── store.ts
 │   └── utils/
-│       ├── geo.ts            # 坐标转换（经纬度 ↔ 场景坐标）
+│       ├── geometry.ts       # 环面积 / 质心 / 点在多边形内
+│       ├── heightfield.ts    # Simplex 噪声高度场（地形与落位共用）
+│       ├── prng.ts           # 确定性伪随机（Mock 可复现）
 │       └── format.ts         # 面积/价格等格式化
 ├── tests/
 │   ├── unit/                 # Vitest 单元测试（utils、data、store）

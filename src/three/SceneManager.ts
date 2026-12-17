@@ -1,25 +1,49 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Building, LandParcel } from '../data/types';
+import { heightField, type HeightAt } from '../utils/heightfield';
+import { Buildings } from './Buildings';
+import { Controls } from './Controls';
+import { Lighting } from './Lighting';
+import { Parcels } from './Parcels';
+import { Terrain } from './Terrain';
+import { Picking } from './picking';
+
+export interface SceneManagerOptions {
+  parcels: LandParcel[];
+  buildings: Building[];
+  heightAt?: HeightAt;
+  /** 点击地块（null = 点击空白处取消选中） */
+  onParcelSelect?: (parcelId: string | null) => void;
+}
 
 /**
- * SceneManager — three.js 场景生命周期管理（Phase 0 空场景）
+ * SceneManager — three.js 场景生命周期管理（Phase 1：地形/地块/建筑/拾取）
  *
- * 职责：创建/销毁 renderer、scene、camera、controls 与动画循环。
- * 不依赖 React；UI 层通过命令接口与事件回调通信（见 docs/DESIGN.md）。
- * Phase 1 起将接入 Terrain / Parcels / Buildings / Lighting 等子模块。
+ * 职责：组装 Terrain / Parcels / Buildings / Controls / Lighting / Picking，
+ * 驱动动画循环与资源释放。不依赖 React / Zustand：数据与选中状态由外部注入，
+ * 通过回调上抛点击事件（见 docs/DESIGN.md 分层架构）。
  */
 export class SceneManager {
-  private renderer: THREE.WebGLRenderer;
-  private scene: THREE.Scene;
-  private camera: THREE.PerspectiveCamera;
-  private controls: OrbitControls;
-  private container: HTMLElement;
-  private disposed = false;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly controls: Controls;
+  private readonly lighting: Lighting;
+  private readonly terrain: Terrain;
+  private readonly parcelsView: Parcels;
+  private readonly buildingsView: Buildings;
+  private readonly picking: Picking;
+  private readonly container: HTMLElement;
+  private readonly stats = { fps: 0 };
   private resizeObserver: ResizeObserver | null = null;
+  private disposed = false;
+  private frames = 0;
+  private lastFpsAt = performance.now();
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, options: SceneManagerOptions) {
     this.container = container;
 
+    // renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -29,31 +53,44 @@ export class SceneManager {
     this.renderer.domElement.style.height = '100%';
     container.appendChild(this.renderer.domElement);
 
-    this.scene = new THREE.Scene();
+    // 背景：天空色
     this.scene.background = new THREE.Color(0x87b5d6);
+    this.scene.fog = new THREE.Fog(0x87b5d6, 500, 1100);
 
+    // camera
     this.camera = new THREE.PerspectiveCamera(
       50,
       container.clientWidth / Math.max(container.clientHeight, 1),
       0.1,
       2000,
     );
-    this.camera.position.set(120, 90, 120);
 
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
-    this.controls.maxPolarAngle = Math.PI / 2 - 0.05;
-    this.controls.minDistance = 20;
-    this.controls.maxDistance = 600;
-    this.controls.target.set(0, 0, 0);
+    // 场景模块
+    this.lighting = new Lighting(this.scene);
+    this.terrain = new Terrain(options.heightAt ?? heightField);
+    this.parcelsView = new Parcels(options.parcels, options.heightAt ?? heightField);
+    this.buildingsView = new Buildings(
+      options.buildings,
+      options.parcels,
+      options.heightAt ?? heightField,
+    );
+    this.scene.add(this.terrain.mesh, this.parcelsView.group, this.buildingsView.mesh);
 
-    this.buildEmptyScene();
+    // 相机控制 + 拾取
+    this.controls = new Controls(this.camera, this.renderer.domElement);
+    const onParcelSelect = options.onParcelSelect;
+    this.picking = new Picking(
+      this.camera,
+      this.renderer.domElement,
+      () => [this.parcelsView.group, this.buildingsView.mesh],
+      this.resolveHit,
+      (id) => onParcelSelect?.(id),
+      (id) => this.parcelsView.setHovered(id),
+    );
+
     this.resize();
-
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
-
     this.renderer.setAnimationLoop(() => this.tick());
 
     // Dev-only 调试入口（见 docs/DEVELOPMENT.md 第 9 节）
@@ -62,47 +99,42 @@ export class SceneManager {
         scene: this.scene,
         camera: this.camera,
         renderer: this.renderer,
+        stats: this.stats,
       };
     }
   }
 
-  /** Phase 0 空场景：地面 + 光照。Phase 1 替换为真实地形/地块。 */
-  private buildEmptyScene(): void {
-    // 地面（占位，后续由 Terrain 替换）
-    const groundGeo = new THREE.PlaneGeometry(400, 400);
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x9db98a });
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
+  /** 射线命中 → 地块 id：建筑实例反查所属地块；其余对象向上找 userData */
+  private resolveHit = (hit: THREE.Intersection): string | null => {
+    if (hit.object === this.buildingsView.mesh && hit.instanceId != null) {
+      return this.buildingsView.buildingByInstance[hit.instanceId]?.parcelId ?? null;
+    }
+    let obj: THREE.Object3D | null = hit.object;
+    while (obj) {
+      const id = obj.userData.parcelId;
+      if (typeof id === 'string') return id;
+      obj = obj.parent;
+    }
+    return null;
+  };
 
-    // 网格辅助（占位，Phase 1 移除或保留为调试）
-    const grid = new THREE.GridHelper(400, 40, 0xffffff, 0xffffff);
-    grid.material.transparent = true;
-    grid.material.opacity = 0.15;
-    grid.position.y = 0.1;
-    this.scene.add(grid);
-
-    // 光照：半球光（环境）+ 方向光（太阳，带阴影）
-    const hemi = new THREE.HemisphereLight(0xbfd9ff, 0x8a9a7b, 0.9);
-    this.scene.add(hemi);
-
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(120, 160, 80);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -220;
-    sun.shadow.camera.right = 220;
-    sun.shadow.camera.top = 220;
-    sun.shadow.camera.bottom = -220;
-    sun.shadow.camera.far = 500;
-    this.scene.add(sun);
+  /** 外部（UI store）同步选中状态 → 场景高亮 */
+  setSelectedParcel(id: string | null): void {
+    this.parcelsView.setSelected(id);
   }
 
   private tick(): void {
     if (this.disposed) return;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
+
+    this.frames++;
+    const now = performance.now();
+    if (now - this.lastFpsAt >= 1000) {
+      this.stats.fps = Math.round((this.frames * 1000) / (now - this.lastFpsAt));
+      this.frames = 0;
+      this.lastFpsAt = now;
+    }
   }
 
   private resize(): void {
@@ -114,19 +146,19 @@ export class SceneManager {
     this.renderer.setSize(w, h);
   }
 
-  /** 释放全部 WebGL 资源，避免 HMR/卸载时显存泄漏。 */
+  /** 释放全部 WebGL 资源，避免 HMR/卸载时显存泄漏 */
   dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver?.disconnect();
+    this.picking.dispose();
     this.controls.dispose();
-    this.scene.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
-      const mat = (mesh as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-      else if (mat) mat.dispose();
-    });
+    this.parcelsView.dispose();
+    this.buildingsView.dispose();
+    this.terrain.dispose();
+    this.lighting.dispose();
+    this.scene.clear();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);
