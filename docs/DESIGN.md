@@ -14,11 +14,11 @@
 
 ### 1.1 目标用户
 
-| 用户 | 场景 |
-|------|------|
+| 用户              | 场景                                   |
+| ----------------- | -------------------------------------- |
 | 普通购房/租房用户 | 浏览目标区域，比较不同地块的配套与环境 |
-| 房产/土地从业者 | 展示项目区位、讲解规划、做方案演示 |
-| 城市规划/研究者 | 快速原型验证地形、体量、配套分析 |
+| 房产/土地从业者   | 展示项目区位、讲解规划、做方案演示     |
+| 城市规划/研究者   | 快速原型验证地形、体量、配套分析       |
 
 ### 1.2 核心场景（MVP）
 
@@ -30,12 +30,14 @@
 ### 1.3 设计目标与非目标
 
 **目标**
+
 - 浏览器开箱即用，无需安装；首屏可交互时间 < 3s（中端网络）。
 - 60 FPS 流畅交互（旋转、缩放、拾取），万级建筑/地块实例化渲染。
 - 代码可维护：3D 层与 UI 层解耦，数据源可切换（Mock → 真实 API）。
 - 中文优先（zh-CN），预留 i18n 扩展。
 
 **非目标（MVP 不做）**
+
 - 不做 GIS 专业分析（测绘级精度、CAD 导入）——那是专业 GIS 工具的领域。
 - 不做后端/账号/支付系统——MVP 为纯前端 + Mock 数据，后端在后续阶段评估。
 - 不做移动端原生 App——响应式 Web 优先，移动端保证可用而非完整体验。
@@ -44,19 +46,19 @@
 
 ## 2. 技术选型
 
-| 层 | 选型 | 理由 | 备选与取舍 |
-|----|------|------|-------------|
-| 构建工具 | **Vite 6+** | 启动与 HMR 极快，TS/ESM 原生支持，生态成熟；`vite build` 产物为静态文件，部署简单 | Webpack：配置重、启动慢，无优势 |
-| 语言 | **TypeScript 5（严格模式）** | 地块/建筑等领域模型类型安全，three.js 自带类型定义，重构友好 | 纯 JS：3D 场景对象多，类型缺失易出错 |
-| 3D 引擎 | **three.js (r160+)** | WebGL 标准库，社区最大、文档全；地形、挤出体、实例化、阴影、拾取均原生支持 | Babylon.js：功能全但生态/招聘面小；Cesium：为地球级 GIS 设计，过重且与「区域级宜居可视化」定位不匹配 |
-| UI 框架 | **React 18 + TypeScript** | 组件化 UI（工具栏、信息面板、图例）与 3D 画布天然分层；生态与人才储备最广 | Vue 3：同样优秀，若团队已有 Vue 经验可替换；纯 TS 无框架：MVP 可行，但 UI 复杂度上升后维护成本高 |
-| 3D 与 UI 桥接 | **原生 three.js + SceneManager 类**（不用 React Three Fiber） | 场景生命周期、性能调优（InstancedMesh、对象池）需要细粒度控制；R3F 的声明式抽象在复杂场景下反而增加心智负担。UI 通过事件/store 与场景通信 | React Three Fiber：适合简单场景快速原型；本项目场景逻辑重，暂不采用，后续可评估 |
-| 状态管理 | **Zustand** | 轻量、无样板代码，与 React 集成简单；选中地块、图层、相机状态等 UI 状态足够用 | Redux：样板多；React Context：高频更新（悬停拾取）易引发重渲染 |
-| 3D 控件 | **OrbitControls**（three/examples） | 旋转/缩放/平移标准实现，支持阻尼与动画 | 自研控件：无必要 |
-| 样式 | **CSS Modules 或 Tailwind CSS**（二选一，脚手架时定） | 与 React 配合好；Tailwind 适合快速 UI，CSS Modules 适合精细控制 | 全局 CSS：易污染；styled-components：运行时开销 |
-| 单元测试 | **Vitest** | 与 Vite 同生态，配置共享，速度快 | Jest：需额外桥接 Vite |
-| E2E 测试 | **Playwright** | 多浏览器、WebGL 支持好、CI 友好 | Cypress：WebGL 场景支持弱于 Playwright |
-| 代码质量 | **ESLint + Prettier + tsc** | 静态检查 + 格式化 + 类型检查三件套，CI 门禁 | — |
+| 层            | 选型                                                          | 理由                                                                                                                                      | 备选与取舍                                                                                           |
+| ------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 构建工具      | **Vite 6+**                                                   | 启动与 HMR 极快，TS/ESM 原生支持，生态成熟；`vite build` 产物为静态文件，部署简单                                                         | Webpack：配置重、启动慢，无优势                                                                      |
+| 语言          | **TypeScript 5（严格模式）**                                  | 地块/建筑等领域模型类型安全，three.js 自带类型定义，重构友好                                                                              | 纯 JS：3D 场景对象多，类型缺失易出错                                                                 |
+| 3D 引擎       | **three.js (r160+)**                                          | WebGL 标准库，社区最大、文档全；地形、挤出体、实例化、阴影、拾取均原生支持                                                                | Babylon.js：功能全但生态/招聘面小；Cesium：为地球级 GIS 设计，过重且与「区域级宜居可视化」定位不匹配 |
+| UI 框架       | **React 18 + TypeScript**                                     | 组件化 UI（工具栏、信息面板、图例）与 3D 画布天然分层；生态与人才储备最广                                                                 | Vue 3：同样优秀，若团队已有 Vue 经验可替换；纯 TS 无框架：MVP 可行，但 UI 复杂度上升后维护成本高     |
+| 3D 与 UI 桥接 | **原生 three.js + SceneManager 类**（不用 React Three Fiber） | 场景生命周期、性能调优（InstancedMesh、对象池）需要细粒度控制；R3F 的声明式抽象在复杂场景下反而增加心智负担。UI 通过事件/store 与场景通信 | React Three Fiber：适合简单场景快速原型；本项目场景逻辑重，暂不采用，后续可评估                      |
+| 状态管理      | **Zustand**                                                   | 轻量、无样板代码，与 React 集成简单；选中地块、图层、相机状态等 UI 状态足够用                                                             | Redux：样板多；React Context：高频更新（悬停拾取）易引发重渲染                                       |
+| 3D 控件       | **OrbitControls**（three/examples）                           | 旋转/缩放/平移标准实现，支持阻尼与动画                                                                                                    | 自研控件：无必要                                                                                     |
+| 样式          | **CSS Modules 或 Tailwind CSS**（二选一，脚手架时定）         | 与 React 配合好；Tailwind 适合快速 UI，CSS Modules 适合精细控制                                                                           | 全局 CSS：易污染；styled-components：运行时开销                                                      |
+| 单元测试      | **Vitest**                                                    | 与 Vite 同生态，配置共享，速度快                                                                                                          | Jest：需额外桥接 Vite                                                                                |
+| E2E 测试      | **Playwright**                                                | 多浏览器、WebGL 支持好、CI 友好                                                                                                           | Cypress：WebGL 场景支持弱于 Playwright                                                               |
+| 代码质量      | **ESLint + Prettier + tsc**                                   | 静态检查 + 格式化 + 类型检查三件套，CI 门禁                                                                                               | —                                                                                                    |
 
 **版本策略**：Node 22 LTS、three.js 跟随最新稳定版（锁定 `package-lock.json`），依赖升级按月评估，破坏性升级单独 PR。
 
@@ -109,15 +111,15 @@ flowchart TB
 
 见 [DEVELOPMENT.md](./DEVELOPMENT.md) 第 3 节项目结构。模块职责：
 
-| 模块 | 职责 | 不负责 |
-|------|------|--------|
-| `three/SceneManager.ts` | renderer/scene/camera 创建与销毁、动画循环、resize、dispose | 具体地形/地块生成算法 |
-| `three/Terrain.ts` | 高度图生成、PlaneGeometry 变形、法线计算、材质 | 数据获取 |
-| `three/Parcels.ts` / `Buildings.ts` | 地块挤出、建筑体量、InstancedMesh、颜色映射 | UI 选中态（只接受命令） |
-| `three/picking.ts` | Raycaster 拾取、悬停节流、点击判定 | 选中状态存储 |
-| `data/` | 类型定义、Mock、数据源抽象、数据校验 | 渲染 |
-| `ui/` | 展示与交互组件 | 3D 对象操作 |
-| `state/store.ts` | 全局 UI 状态与派生选择器 | 3D 场景对象 |
+| 模块                                | 职责                                                        | 不负责                  |
+| ----------------------------------- | ----------------------------------------------------------- | ----------------------- |
+| `three/SceneManager.ts`             | renderer/scene/camera 创建与销毁、动画循环、resize、dispose | 具体地形/地块生成算法   |
+| `three/Terrain.ts`                  | 高度图生成、PlaneGeometry 变形、法线计算、材质              | 数据获取                |
+| `three/Parcels.ts` / `Buildings.ts` | 地块挤出、建筑体量、InstancedMesh、颜色映射                 | UI 选中态（只接受命令） |
+| `three/picking.ts`                  | Raycaster 拾取、悬停节流、点击判定                          | 选中状态存储            |
+| `data/`                             | 类型定义、Mock、数据源抽象、数据校验                        | 渲染                    |
+| `ui/`                               | 展示与交互组件                                              | 3D 对象操作             |
+| `state/store.ts`                    | 全局 UI 状态与派生选择器                                    | 3D 场景对象             |
 
 ---
 
@@ -125,14 +127,14 @@ flowchart TB
 
 ### 4.1 场景构成
 
-| 元素 | 实现方式 | 说明 |
-|------|----------|------|
-| 地形 | `PlaneGeometry`（256×256 分段）+ 高度函数变形 + `computeVertexNormals` | 高度函数先用程序化噪声（Simplex）生成，后续可替换为真实 DEM 高程数据 |
-| 地块 | `Shape`（多边形）→ `ExtrudeGeometry`（低高度） | 每个地块一个 Mesh；地块数 < 500 时可逐 Mesh，超过则合并/实例化 |
-| 建筑 | `BoxGeometry` + `InstancedMesh` | 万级建筑用实例化，一次 draw call；颜色按用途/楼层映射 |
-| 植被/配套图标 | `InstancedMesh`（树）+ Sprite（图标） | 树用简单圆锥+圆柱合并几何；图标用 CanvasTexture Sprite |
-| 光照 | `DirectionalLight`（太阳，带阴影）+ `HemisphereLight`（环境）+ 天空色背景 | 阴影贴图 2048，相机范围裁剪 |
-| 控件 | `OrbitControls`（阻尼、最大极角限制、缩放范围） | 支持右键平移、滚轮缩放、触摸手势 |
+| 元素          | 实现方式                                                                  | 说明                                                                 |
+| ------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 地形          | `PlaneGeometry`（256×256 分段）+ 高度函数变形 + `computeVertexNormals`    | 高度函数先用程序化噪声（Simplex）生成，后续可替换为真实 DEM 高程数据 |
+| 地块          | `Shape`（多边形）→ `ExtrudeGeometry`（低高度）                            | 每个地块一个 Mesh；地块数 < 500 时可逐 Mesh，超过则合并/实例化       |
+| 建筑          | `BoxGeometry` + `InstancedMesh`                                           | 万级建筑用实例化，一次 draw call；颜色按用途/楼层映射                |
+| 植被/配套图标 | `InstancedMesh`（树）+ Sprite（图标）                                     | 树用简单圆锥+圆柱合并几何；图标用 CanvasTexture Sprite               |
+| 光照          | `DirectionalLight`（太阳，带阴影）+ `HemisphereLight`（环境）+ 天空色背景 | 阴影贴图 2048，相机范围裁剪                                          |
+| 控件          | `OrbitControls`（阻尼、最大极角限制、缩放范围）                           | 支持右键平移、滚轮缩放、触摸手势                                     |
 
 ### 4.2 拾取与交互
 
@@ -162,7 +164,8 @@ flowchart TB
 ```ts
 // src/data/types.ts（核心领域类型，节选）
 
-export type LandUse = 'residential' | 'commercial' | 'park' | 'school' | 'hospital' | 'transport' | 'other';
+export type LandUse =
+  'residential' | 'commercial' | 'park' | 'school' | 'hospital' | 'transport' | 'other';
 
 export interface GeoPolygon {
   /** 经纬度坐标环 [[lng, lat], ...] */
@@ -256,13 +259,13 @@ sequenceDiagram
 
 ## 8. 兼容性、安全与隐私
 
-| 维度 | 策略 |
-|------|------|
-| 浏览器 | Chrome/Edge/Firefox/Safari 最新版；WebGL2 不可用时显示降级提示页（说明 + 列表视图） |
-| 降级 | WebGL 失败 → 2D 列表/卡片视图兜底，核心信息不丢失 |
-| 安全 | 前端不存密钥；API 响应做校验；`VITE_` 变量视为公开；后续接入真实数据时做脱敏与权限控制 |
-| 隐私 | MVP 无账号、无追踪；如后续加统计，需在 README/隐私说明中披露 |
-| 依赖安全 | `npm audit` 纳入 CI；three.js/React 等核心依赖锁定版本 |
+| 维度     | 策略                                                                                   |
+| -------- | -------------------------------------------------------------------------------------- |
+| 浏览器   | Chrome/Edge/Firefox/Safari 最新版；WebGL2 不可用时显示降级提示页（说明 + 列表视图）    |
+| 降级     | WebGL 失败 → 2D 列表/卡片视图兜底，核心信息不丢失                                      |
+| 安全     | 前端不存密钥；API 响应做校验；`VITE_` 变量视为公开；后续接入真实数据时做脱敏与权限控制 |
+| 隐私     | MVP 无账号、无追踪；如后续加统计，需在 README/隐私说明中披露                           |
+| 依赖安全 | `npm audit` 纳入 CI；three.js/React 等核心依赖锁定版本                                 |
 
 ---
 
@@ -288,10 +291,10 @@ sequenceDiagram
 
 ## 11. 架构决策记录（ADR 摘要）
 
-| 决策 | 结论 | 原因 |
-|------|------|------|
-| 3D 引擎 | three.js 原生，不用 R3F | 场景控制与性能调优需要细粒度 API |
-| UI 框架 | React 18 | 生态与团队技能；与 Vue 差距不大，选生态 |
-| 状态管理 | Zustand | 轻量、与 React 集成好、避免 Context 重渲染 |
-| 数据源 | 抽象接口 + Mock 先行 | 前端不阻塞于后端/数据接入 |
-| 渲染策略 | InstancedMesh + 合并几何 | 万级对象下保持 60 FPS |
+| 决策     | 结论                     | 原因                                       |
+| -------- | ------------------------ | ------------------------------------------ |
+| 3D 引擎  | three.js 原生，不用 R3F  | 场景控制与性能调优需要细粒度 API           |
+| UI 框架  | React 18                 | 生态与团队技能；与 Vue 差距不大，选生态    |
+| 状态管理 | Zustand                  | 轻量、与 React 集成好、避免 Context 重渲染 |
+| 数据源   | 抽象接口 + Mock 先行     | 前端不阻塞于后端/数据接入                  |
+| 渲染策略 | InstancedMesh + 合并几何 | 万级对象下保持 60 FPS                      |

@@ -8,15 +8,15 @@
 
 ## 1. 环境要求
 
-| 工具 | 版本要求 | 说明 |
-|------|----------|------|
-| Node.js | **20 LTS 或 22 LTS**（推荐 22 LTS） | Vite 6+ 要求 Node 18+，统一用 LTS 避免 CI/本地漂移 |
-| npm | 10+（随 Node 自带） | 本项目默认用 npm；如团队改用 pnpm，需在 `package.json` 的 `packageManager` 字段声明并全员统一 |
-| Git | 2.40+ | 克隆仓库、分支管理 |
-| 浏览器 | 最新 Chrome / Edge / Firefox / Safari | 需支持 WebGL2；three.js 场景依赖 WebGL |
-| 编辑器 | VS Code（推荐） | 建议装 ESLint、Prettier、Tailwind CSS IntelliSense（如启用 Tailwind）插件 |
+| 工具    | 版本要求                              | 说明                                                                                          |
+| ------- | ------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Node.js | **20 LTS 或 22 LTS**（推荐 22 LTS）   | Vite 6+ 要求 Node 18+，统一用 LTS 避免 CI/本地漂移                                            |
+| npm     | 10+（随 Node 自带）                   | 本项目默认用 npm；如团队改用 pnpm，需在 `package.json` 的 `packageManager` 字段声明并全员统一 |
+| Git     | 2.40+                                 | 克隆仓库、分支管理                                                                            |
+| 浏览器  | 最新 Chrome / Edge / Firefox / Safari | 需支持 WebGL2；three.js 场景依赖 WebGL                                                        |
+| 编辑器  | VS Code（推荐）                       | 建议装 ESLint、Prettier、Tailwind CSS IntelliSense（如启用 Tailwind）插件                     |
 
-> ⚠️ 仓库根目录目前只有 `README.md` / `LICENSE` / `.gitignore`，脚手架（`package.json`、`vite.config.ts` 等）尚未创建。首次搭建请按 [ROADMAP.md](./ROADMAP.md) 的 Phase 0 执行，完成后本指南中的命令即全部可用。
+> ✅ Phase 0 脚手架已就绪（2026-12-17）：`package.json`、`vite.config.ts`、`src/` 等均已创建，本指南命令可直接使用。
 
 ---
 
@@ -40,18 +40,18 @@ npm run dev
 
 ### 常用命令一览
 
-| 命令 | 用途 | 备注 |
-|------|------|------|
-| `npm run dev` | 启动开发服务器 | Vite dev，带 HMR，默认端口 5173 |
-| `npm run build` | 生产构建 | 先 `tsc -b` 类型检查，再 `vite build`，产物在 `dist/` |
-| `npm run preview` | 本地预览生产构建 | 构建后验证产物，默认端口 4173 |
-| `npm run typecheck` | 仅类型检查 | `tsc --noEmit`，不产出文件 |
-| `npm run lint` | ESLint 检查 | 覆盖 `src/`、`tests/` |
-| `npm run format` | Prettier 格式化 | 提交前运行；CI 中用 `format:check` 校验 |
-| `npm run test` | 单元/组件测试（单次） | Vitest run 模式 |
-| `npm run test:watch` | 单元/组件测试（监听） | 开发时使用 |
-| `npm run test:coverage` | 覆盖率报告 | 报告输出到 `coverage/`，阈值见第 6 节 |
-| `npm run test:e2e` | 端到端测试 | Playwright，需先 `npx playwright install` 安装浏览器 |
+| 命令                    | 用途                  | 备注                                                                     |
+| ----------------------- | --------------------- | ------------------------------------------------------------------------ |
+| `npm run dev`           | 启动开发服务器        | Vite dev，带 HMR，默认端口 5173                                          |
+| `npm run build`         | 生产构建              | 先 `tsc -b` 类型检查，再 `vite build`，产物在 `dist/`                    |
+| `npm run preview`       | 本地预览生产构建      | 构建后验证产物，默认端口 4173                                            |
+| `npm run typecheck`     | 仅类型检查            | `tsc -b`（solution 风格配置；`tsc --noEmit` 会跳过引用项目），不产出文件 |
+| `npm run lint`          | ESLint 检查           | 覆盖 `src/`、`tests/`                                                    |
+| `npm run format`        | Prettier 格式化       | 提交前运行；CI 中用 `format:check` 校验                                  |
+| `npm run test`          | 单元/组件测试（单次） | Vitest run 模式                                                          |
+| `npm run test:watch`    | 单元/组件测试（监听） | 开发时使用                                                               |
+| `npm run test:coverage` | 覆盖率报告            | 报告输出到 `coverage/`，阈值见第 6 节                                    |
+| `npm run test:e2e`      | 端到端测试            | Playwright，需先 `npx playwright install` 安装浏览器                     |
 
 > 约定：`package.json` 中的脚本名即上表，新增脚本时同步更新本表，避免文档与实际不一致。
 
@@ -117,11 +117,11 @@ EasyLand/
 cp .env.example .env.local
 ```
 
-| 变量 | 必填 | 说明 | 示例 |
-|------|------|------|------|
-| `VITE_DATA_SOURCE` | 否 | 数据源：`mock`（默认）或 `api` | `mock` |
-| `VITE_API_BASE_URL` | `api` 时必填 | 后端/数据服务地址 | `https://api.example.com` |
-| `VITE_MAP_TILE_URL` | 否 | 底图瓦片服务（接入真实地图时） | `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png` |
+| 变量                | 必填         | 说明                           | 示例                                                 |
+| ------------------- | ------------ | ------------------------------ | ---------------------------------------------------- |
+| `VITE_DATA_SOURCE`  | 否           | 数据源：`mock`（默认）或 `api` | `mock`                                               |
+| `VITE_API_BASE_URL` | `api` 时必填 | 后端/数据服务地址              | `https://api.example.com`                            |
+| `VITE_MAP_TILE_URL` | 否           | 底图瓦片服务（接入真实地图时） | `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png` |
 
 > Vite 只暴露以 `VITE_` 开头的变量到前端。任何变量一旦进入前端包即视为公开，**不得放服务端密钥**。
 
@@ -179,12 +179,12 @@ npm run test:e2e
 
 ### 6.3 测试策略总览
 
-| 层级 | 工具 | 目标 | 运行时机 |
-|------|------|------|----------|
-| 单元 | Vitest | 纯函数、工具、状态逻辑 | 每次提交 / CI |
-| 组件 | Vitest + Testing Library | UI 交互、面板状态 | 每次提交 / CI |
-| E2E | Playwright | 关键用户路径 | PR / 发布前 |
-| 手工 | 浏览器 + DevTools | WebGL 渲染、性能、兼容性 | 每次里程碑 |
+| 层级 | 工具                     | 目标                     | 运行时机      |
+| ---- | ------------------------ | ------------------------ | ------------- |
+| 单元 | Vitest                   | 纯函数、工具、状态逻辑   | 每次提交 / CI |
+| 组件 | Vitest + Testing Library | UI 交互、面板状态        | 每次提交 / CI |
+| E2E  | Playwright               | 关键用户路径             | PR / 发布前   |
+| 手工 | 浏览器 + DevTools        | WebGL 渲染、性能、兼容性 | 每次里程碑    |
 
 ---
 
@@ -202,15 +202,15 @@ npm run preview   # 本地预览 dist/（http://localhost:4173）
 
 ## 8. 常见问题
 
-| 现象 | 排查 |
-|------|------|
-| `npm run dev` 端口被占用 | `5173` 被占用时 Vite 会自动尝试下一个端口；或改 `vite.config.ts` 的 `server.port` / 用 `npm run dev -- --port 3000` |
-| 页面空白 / WebGL 报错 | 确认浏览器支持 WebGL2（`chrome://gpu`）；无头/远程环境需开启 GPU 或用 SwiftShader；查看控制台 `[EasyLand]` 前缀日志 |
-| 修改 three.js 代码后场景不更新 | HMR 对 WebGL 状态恢复有限，刷新页面；检查 `SceneManager` 是否正确 dispose 后重建 |
-| TypeScript 报错 `Cannot find module 'three'` | 未执行 `npm install`，或 `three` 未列入 `dependencies`；`@types/three` 随 three 自带类型，无需单独安装 |
-| 贴图/模型 404 | 静态资源放 `public/` 并用 `/textures/xxx.png` 引用；`src/assets` 里的资源用 import 引入 |
-| 构建后页面白屏 | 检查 `base` 路径（子路径部署时设 `base: './'` 或对应子路径）、浏览器控制台资源 404 |
-| 性能掉帧 | Performance 面板看 draw calls 与长任务；优先 InstancedMesh、合并几何、降低阴影贴图尺寸 |
+| 现象                                         | 排查                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` 端口被占用                     | `5173` 被占用时 Vite 会自动尝试下一个端口；或改 `vite.config.ts` 的 `server.port` / 用 `npm run dev -- --port 3000` |
+| 页面空白 / WebGL 报错                        | 确认浏览器支持 WebGL2（`chrome://gpu`）；无头/远程环境需开启 GPU 或用 SwiftShader；查看控制台 `[EasyLand]` 前缀日志 |
+| 修改 three.js 代码后场景不更新               | HMR 对 WebGL 状态恢复有限，刷新页面；检查 `SceneManager` 是否正确 dispose 后重建                                    |
+| TypeScript 报错 `Cannot find module 'three'` | 未执行 `npm install`，或 `three` 未列入 `dependencies`；`@types/three` 随 three 自带类型，无需单独安装              |
+| 贴图/模型 404                                | 静态资源放 `public/` 并用 `/textures/xxx.png` 引用；`src/assets` 里的资源用 import 引入                             |
+| 构建后页面白屏                               | 检查 `base` 路径（子路径部署时设 `base: './'` 或对应子路径）、浏览器控制台资源 404                                  |
+| 性能掉帧                                     | Performance 面板看 draw calls 与长任务；优先 InstancedMesh、合并几何、降低阴影贴图尺寸                              |
 
 ---
 

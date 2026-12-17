@@ -8,28 +8,28 @@
 
 ## 1. 当前状态（2026-12-17）
 
-| 项 | 状态 |
-|----|------|
-| 仓库 | 仅有 `README.md`、`LICENSE`、`.gitignore`（初始提交 `f31036d`），无任何代码 |
-| 文档 | ✅ 本目录三份文档已建立（DEVELOPMENT / DESIGN / ROADMAP） |
-| 脚手架 | ❌ 未开始（无 `package.json`、`vite.config.ts`、`src/`） |
-| 测试 / CI | ❌ 未开始 |
-| 数据 | ❌ 无（待 Mock 数据） |
+| 项        | 状态                                                                               |
+| --------- | ---------------------------------------------------------------------------------- |
+| 文档      | ✅ `docs/` 三份文档已建立（DEVELOPMENT / DESIGN / ROADMAP）                        |
+| 脚手架    | ✅ Phase 0 完成：Vite 6 + React 18 + TS strict + three.js 空场景可运行             |
+| 测试 / CI | ✅ Vitest（8 个单测通过）+ Playwright 就绪 + `ci.yml`（lint/typecheck/test/build） |
+| 构建      | ✅ `npm run build` 通过（three.js 主包 ~639 kB，gzip 171 kB）                      |
+| 数据      | ❌ 无（待 Mock 数据，Phase 1）                                                     |
 
-**当前阶段：Phase 0（脚手架）未启动。** 下一动作：按 Phase 0 清单搭建 Vite + TS + three.js + React 项目并跑通空场景。
+**当前阶段：Phase 0（脚手架）已完成 ✅。** 下一动作：Phase 1 — 接入 Mock 数据 + 程序化地形/地块/建筑/拾取。
 
 ---
 
 ## 2. 里程碑总览
 
-| 阶段 | 目标 | 关键交付 | 预计工期* | 状态 |
-|------|------|----------|-----------|------|
-| **Phase 0** 脚手架 | 项目可运行、可测试、可构建 | Vite+TS+React+three.js 空场景、CI、测试框架 | 2–3 天 | ⬜ 未开始 |
-| **Phase 1** MVP 3D 场景 | 地形 + 地块 + 建筑可浏览 | 程序化地形、Mock 地块/建筑、OrbitControls、拾取 | 1–2 周 | ⬜ 未开始 |
-| **Phase 2** 交互与 UI | 完整核心场景闭环 | 信息面板、图层切换、搜索筛选、图例、选中联动 | 1–2 周 | ⬜ 未开始 |
-| **Phase 3** 数据与分析 | 真实感与分析能力 | 真实/半真实数据源、宜居评分、热力/等时圈图层 | 2–3 周 | ⬜ 未开始 |
-| **Phase 4** 打磨与发布 | 可发布版本 | 性能优化、降级视图、E2E、文档、v1.0 发布 | 1–2 周 | ⬜ 未开始 |
-| **Phase 5** 扩展（可选） | 增长功能 | 账号/收藏/分享、方案对比、PWA | 按需排期 | ⬜ 未开始 |
+| 阶段                     | 目标                       | 关键交付                                        | 预计工期* | 状态      |
+| ------------------------ | -------------------------- | ----------------------------------------------- | --------- | --------- |
+| **Phase 0** 脚手架       | 项目可运行、可测试、可构建 | Vite+TS+React+three.js 空场景、CI、测试框架     | 2–3 天    | ✅ 完成   |
+| **Phase 1** MVP 3D 场景  | 地形 + 地块 + 建筑可浏览   | 程序化地形、Mock 地块/建筑、OrbitControls、拾取 | 1–2 周    | ⬜ 未开始 |
+| **Phase 2** 交互与 UI    | 完整核心场景闭环           | 信息面板、图层切换、搜索筛选、图例、选中联动    | 1–2 周    | ⬜ 未开始 |
+| **Phase 3** 数据与分析   | 真实感与分析能力           | 真实/半真实数据源、宜居评分、热力/等时圈图层    | 2–3 周    | ⬜ 未开始 |
+| **Phase 4** 打磨与发布   | 可发布版本                 | 性能优化、降级视图、E2E、文档、v1.0 发布        | 1–2 周    | ⬜ 未开始 |
+| **Phase 5** 扩展（可选） | 增长功能                   | 账号/收藏/分享、方案对比、PWA                   | 按需排期  | ⬜ 未开始 |
 
 \* 工期为单人全职估算，供排期参考；实际随数据接入难度调整。
 
@@ -39,13 +39,14 @@
 
 ### Phase 0 — 脚手架（2–3 天）
 
-- [ ] `npm create vite@latest` 初始化（React + TypeScript 模板）
-- [ ] 安装依赖：`three`、`@types/three`、`zustand`、`vitest`、`@playwright/test`、`eslint`、`prettier`
-- [ ] 配置 `tsconfig.json`（strict）、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`
-- [ ] 创建 `src/main.tsx`、`src/App.tsx`、`src/three/SceneManager.ts`，渲染空场景（背景 + 光照 + 地面）
-- [ ] 创建 `.env.example`、`.editorconfig`、`.gitattributes`
-- [ ] 配置 CI（`.github/workflows/ci.yml`）：lint + typecheck + test + build
-- [ ] 验收：`npm run dev` 打开有空场景；`npm run build` 成功；CI 全绿
+- [x] 初始化 Vite + React + TypeScript 项目结构（手写脚手架，含 `src/`、`public/`）
+- [x] 安装依赖：`three`、`@types/three`、`zustand`、`vitest`、`@playwright/test`、`eslint`、`prettier`
+- [x] 配置 `tsconfig.json`（strict + solution style）、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`
+- [x] 创建 `src/main.tsx`、`src/App.tsx`、`src/three/SceneManager.ts`，渲染空场景（天空背景 + 半球光/方向光 + 地面/网格）
+- [x] 创建 `.env.example`、`.editorconfig`、`.gitattributes`
+- [x] 配置 CI（`.github/workflows/ci.yml`）：lint + typecheck + test + build
+- [x] 验收：`npm run dev` 打开有空场景（预览可用）；`npm run build` 成功；typecheck/lint/test 全绿
+- [x] 补充：`.prettierrc`、`tests/unit`（8 测试）、`tests/e2e` smoke 用例、`src/state/store.ts`、`src/data/types.ts`、`src/utils/format.ts`
 
 ### Phase 1 — MVP 3D 场景（1–2 周）
 
@@ -113,13 +114,13 @@ Phase 0 脚手架 ──► Phase 1 3D 场景 ──► Phase 2 交互 UI ──
 
 ## 5. 风险与应对
 
-| 风险 | 影响 | 应对 |
-|------|------|------|
-| 真实地块/配套数据源获取困难（授权、格式） | Phase 3 延期 | Phase 1 即调研 2–3 个数据源（公开数据/API/人工整理）；Mock 结构按真实字段设计，切换成本低 |
-| 性能不达标（建筑量大时掉帧） | 体验差、返工 | Phase 1 就用 InstancedMesh + FPS 监控；Phase 4 做 LOD 与合并优化 |
-| WebGL 兼容性（老旧浏览器/无头环境） | 部分用户不可用 | 降级到 2D 列表视图；E2E 对画布只做冒烟断言 |
-| 宜居评分模型主观性 | 用户质疑可信度 | 评分分项透明展示、权重可配置；v1 明确标注为「参考」 |
-| 单人开发带宽 | 整体延期 | 严格按 Phase 顺序，MVP 先行；每阶段有明确验收标准 |
+| 风险                                      | 影响           | 应对                                                                                      |
+| ----------------------------------------- | -------------- | ----------------------------------------------------------------------------------------- |
+| 真实地块/配套数据源获取困难（授权、格式） | Phase 3 延期   | Phase 1 即调研 2–3 个数据源（公开数据/API/人工整理）；Mock 结构按真实字段设计，切换成本低 |
+| 性能不达标（建筑量大时掉帧）              | 体验差、返工   | Phase 1 就用 InstancedMesh + FPS 监控；Phase 4 做 LOD 与合并优化                          |
+| WebGL 兼容性（老旧浏览器/无头环境）       | 部分用户不可用 | 降级到 2D 列表视图；E2E 对画布只做冒烟断言                                                |
+| 宜居评分模型主观性                        | 用户质疑可信度 | 评分分项透明展示、权重可配置；v1 明确标注为「参考」                                       |
+| 单人开发带宽                              | 整体延期       | 严格按 Phase 顺序，MVP 先行；每阶段有明确验收标准                                         |
 
 ---
 
@@ -138,9 +139,9 @@ Phase 0 脚手架 ──► Phase 1 3D 场景 ──► Phase 2 交互 UI ──
 
 ## 7. 进度日志
 
-| 日期 | 阶段 | 内容 | 状态 |
-|------|------|------|------|
-| 2026-12-17 | 文档 | 建立 `docs/DEVELOPMENT.md`、`docs/DESIGN.md`、`docs/ROADMAP.md`，确定 Vite + TypeScript + three.js 技术栈 | ✅ 完成 |
-| — | Phase 0 | 脚手架搭建 | ⬜ 未开始 |
+| 日期       | 阶段    | 内容                                                                                                                                                  | 状态    |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 2026-12-17 | 文档    | 建立 `docs/DEVELOPMENT.md`、`docs/DESIGN.md`、`docs/ROADMAP.md`，确定 Vite + TypeScript + three.js 技术栈                                             | ✅ 完成 |
+| 2026-12-17 | Phase 0 | 脚手架搭建：Vite 6 + React 18 + TS strict + three.js 空场景、Vitest/Playwright/ESLint/Prettier、CI、`.env.example` 等；typecheck/lint/test/build 全绿 | ✅ 完成 |
 
 > 每次里程碑完成、范围变更或延期时，在此表追加一行，并同步更新第 1 节「当前状态」与第 3 节 checklist 勾选。
