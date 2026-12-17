@@ -1,0 +1,146 @@
+# EasyLand 计划与开发进度
+
+> 技术栈：**Vite + TypeScript + three.js**（+ React 18 UI 层）
+> 相关文档：[开发环境、启动和测试](./DEVELOPMENT.md) · [整体设计、架构和技术选型](./DESIGN.md)
+> 最后更新：2026-12-17
+
+---
+
+## 1. 当前状态（2026-12-17）
+
+| 项 | 状态 |
+|----|------|
+| 仓库 | 仅有 `README.md`、`LICENSE`、`.gitignore`（初始提交 `f31036d`），无任何代码 |
+| 文档 | ✅ 本目录三份文档已建立（DEVELOPMENT / DESIGN / ROADMAP） |
+| 脚手架 | ❌ 未开始（无 `package.json`、`vite.config.ts`、`src/`） |
+| 测试 / CI | ❌ 未开始 |
+| 数据 | ❌ 无（待 Mock 数据） |
+
+**当前阶段：Phase 0（脚手架）未启动。** 下一动作：按 Phase 0 清单搭建 Vite + TS + three.js + React 项目并跑通空场景。
+
+---
+
+## 2. 里程碑总览
+
+| 阶段 | 目标 | 关键交付 | 预计工期* | 状态 |
+|------|------|----------|-----------|------|
+| **Phase 0** 脚手架 | 项目可运行、可测试、可构建 | Vite+TS+React+three.js 空场景、CI、测试框架 | 2–3 天 | ⬜ 未开始 |
+| **Phase 1** MVP 3D 场景 | 地形 + 地块 + 建筑可浏览 | 程序化地形、Mock 地块/建筑、OrbitControls、拾取 | 1–2 周 | ⬜ 未开始 |
+| **Phase 2** 交互与 UI | 完整核心场景闭环 | 信息面板、图层切换、搜索筛选、图例、选中联动 | 1–2 周 | ⬜ 未开始 |
+| **Phase 3** 数据与分析 | 真实感与分析能力 | 真实/半真实数据源、宜居评分、热力/等时圈图层 | 2–3 周 | ⬜ 未开始 |
+| **Phase 4** 打磨与发布 | 可发布版本 | 性能优化、降级视图、E2E、文档、v1.0 发布 | 1–2 周 | ⬜ 未开始 |
+| **Phase 5** 扩展（可选） | 增长功能 | 账号/收藏/分享、方案对比、PWA | 按需排期 | ⬜ 未开始 |
+
+\* 工期为单人全职估算，供排期参考；实际随数据接入难度调整。
+
+---
+
+## 3. 分阶段计划（Checklist）
+
+### Phase 0 — 脚手架（2–3 天）
+
+- [ ] `npm create vite@latest` 初始化（React + TypeScript 模板）
+- [ ] 安装依赖：`three`、`@types/three`、`zustand`、`vitest`、`@playwright/test`、`eslint`、`prettier`
+- [ ] 配置 `tsconfig.json`（strict）、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`
+- [ ] 创建 `src/main.tsx`、`src/App.tsx`、`src/three/SceneManager.ts`，渲染空场景（背景 + 光照 + 地面）
+- [ ] 创建 `.env.example`、`.editorconfig`、`.gitattributes`
+- [ ] 配置 CI（`.github/workflows/ci.yml`）：lint + typecheck + test + build
+- [ ] 验收：`npm run dev` 打开有空场景；`npm run build` 成功；CI 全绿
+
+### Phase 1 — MVP 3D 场景（1–2 周）
+
+- [ ] `data/types.ts` 领域类型 + `data/mockData.ts`（1 个区域、~20 地块、~200 建筑）
+- [ ] `data/dataSource.ts` 抽象接口 + Mock 实现 + `data/validate.ts` 校验
+- [ ] `three/Terrain.ts`：程序化地形（Simplex 噪声高度）
+- [ ] `three/Parcels.ts`：地块挤出渲染 + 用途着色
+- [ ] `three/Buildings.ts`：建筑体量（InstancedMesh）
+- [ ] `three/Controls.ts`：OrbitControls 封装 + 相机初始视角
+- [ ] `three/picking.ts`：点击/悬停拾取
+- [ ] `three/Lighting.ts`：太阳光 + 阴影 + 环境光
+- [ ] 验收：可旋转/缩放浏览；点击地块有高亮；FPS ≥ 55（中端笔记本）
+
+### Phase 2 — 交互与 UI（1–2 周）
+
+- [ ] `state/store.ts`：Zustand store（选中地块、图层、筛选）
+- [ ] `ui/Toolbar.tsx`：图层切换（地块用途 / 配套 / 交通 / 高程）
+- [ ] `ui/ParcelInfoPanel.tsx`：地块详情（面积、用途、宜居评分、配套列表）
+- [ ] `ui/Legend.tsx`：图例（与图层颜色一致）
+- [ ] 搜索/筛选：列表与 3D 高亮双向联动
+- [ ] 加载状态、空状态、WebGL 降级提示
+- [ ] 验收：核心场景（DESIGN.md 1.2）四步全部走通
+
+### Phase 3 — 数据与分析（2–3 周）
+
+- [ ] 接入真实或半真实数据源（地块/配套/交通 API 或公开数据集）
+- [ ] DEM 高程替换程序化地形（或混合）
+- [ ] 底图瓦片叠加（`VITE_MAP_TILE_URL`）
+- [ ] 宜居评分模型 v1（配套距离、交通可达、绿化覆盖加权）
+- [ ] 热力图 / 等时圈图层
+- [ ] 数据契约测试 + 脏数据处理
+- [ ] 验收：评分可解释（面板展示分项）、图层切换 < 200ms
+
+### Phase 4 — 打磨与发布（1–2 周）
+
+- [ ] 性能优化：LOD、纹理压缩、draw calls 审计
+- [ ] 响应式与触摸手势、键盘可达、ARIA
+- [ ] E2E 关键路径（加载 → 拾取 → 面板 → 图层切换）
+- [ ] 覆盖率门槛达标（核心模块 ≥ 80%）
+- [ ] README 补全（截图、快速开始、部署说明）、`CHANGELOG.md`
+- [ ] 发布 v1.0（tag + GitHub Release）、部署到静态托管
+- [ ] 验收：生产构建可访问、CI 全绿、文档与代码一致
+
+### Phase 5 — 扩展（可选，按需）
+
+- [ ] 账号、收藏、分享链接
+- [ ] 多地块方案对比、自定义体量试算
+- [ ] 导出报告（PDF/图片）
+- [ ] PWA 离线缓存、移动端深度优化
+
+---
+
+## 4. 优先级与依赖
+
+```text
+Phase 0 脚手架 ──► Phase 1 3D 场景 ──► Phase 2 交互 UI ──► Phase 4 发布
+                        │                      │
+                        └──► Phase 3 数据分析 ──┘（可与 Phase 2 部分并行）
+```
+
+- **关键路径**：Phase 0 → 1 → 2 → 4。Phase 3 的数据源接入是最大不确定项，建议 Phase 1 即开始调研数据源，避免 Phase 3 阻塞。
+- **并行机会**：UI 组件（Phase 2）与数据调研（Phase 3）可并行；E2E 用例可随 Phase 2 增量编写。
+
+---
+
+## 5. 风险与应对
+
+| 风险 | 影响 | 应对 |
+|------|------|------|
+| 真实地块/配套数据源获取困难（授权、格式） | Phase 3 延期 | Phase 1 即调研 2–3 个数据源（公开数据/API/人工整理）；Mock 结构按真实字段设计，切换成本低 |
+| 性能不达标（建筑量大时掉帧） | 体验差、返工 | Phase 1 就用 InstancedMesh + FPS 监控；Phase 4 做 LOD 与合并优化 |
+| WebGL 兼容性（老旧浏览器/无头环境） | 部分用户不可用 | 降级到 2D 列表视图；E2E 对画布只做冒烟断言 |
+| 宜居评分模型主观性 | 用户质疑可信度 | 评分分项透明展示、权重可配置；v1 明确标注为「参考」 |
+| 单人开发带宽 | 整体延期 | 严格按 Phase 顺序，MVP 先行；每阶段有明确验收标准 |
+
+---
+
+## 6. 完成定义（Definition of Done）
+
+每个阶段/功能满足以下条件才算完成：
+
+- [ ] 功能按验收标准工作，`npm run dev` 可复现
+- [ ] `npm run lint && npm run typecheck && npm run test && npm run build` 全绿
+- [ ] 新增逻辑有单测（核心模块覆盖率不下降）
+- [ ] 文档同步更新（DEVELOPMENT / DESIGN / 本 ROADMAP 勾选）
+- [ ] 无 `console.log` 残留、无真实密钥、无大文件误提交
+- [ ] PR 评审通过后合并到 `main`
+
+---
+
+## 7. 进度日志
+
+| 日期 | 阶段 | 内容 | 状态 |
+|------|------|------|------|
+| 2026-12-17 | 文档 | 建立 `docs/DEVELOPMENT.md`、`docs/DESIGN.md`、`docs/ROADMAP.md`，确定 Vite + TypeScript + three.js 技术栈 | ✅ 完成 |
+| — | Phase 0 | 脚手架搭建 | ⬜ 未开始 |
+
+> 每次里程碑完成、范围变更或延期时，在此表追加一行，并同步更新第 1 节「当前状态」与第 3 节 checklist 勾选。
