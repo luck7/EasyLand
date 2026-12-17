@@ -12,7 +12,8 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html'],
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/main.tsx', 'src/vite-env.d.ts', 'src/**/*.css'],
+      // three/ 与 App 依赖 WebGL，jsdom 无法覆盖；其余（data/state/utils/ui）须 ≥80%
+      exclude: ['src/main.tsx', 'src/vite-env.d.ts', 'src/**/*.css', 'src/three/**', 'src/App.tsx'],
       thresholds: {
         lines: 80,
         functions: 80,

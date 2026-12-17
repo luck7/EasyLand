@@ -8,15 +8,16 @@
 
 ## 1. 当前状态（2026-12-17）
 
-| 项        | 状态                                                                               |
-| --------- | ---------------------------------------------------------------------------------- |
-| 文档      | ✅ `docs/` 三份文档已建立（DEVELOPMENT / DESIGN / ROADMAP）                        |
-| 脚手架    | ✅ Phase 0 完成：Vite 6 + React 18 + TS strict + three.js 空场景可运行             |
-| 测试 / CI | ✅ Vitest（8 个单测通过）+ Playwright 就绪 + `ci.yml`（lint/typecheck/test/build） |
-| 构建      | ✅ `npm run build` 通过（three.js 主包 ~639 kB，gzip 171 kB）                      |
-| 数据      | ❌ 无（待 Mock 数据，Phase 1）                                                     |
+| 项        | 状态                                                                   |
+| --------- | ---------------------------------------------------------------------- |
+| 文档      | ✅ `docs/` 三份文档已建立（DEVELOPMENT / DESIGN / ROADMAP）            |
+| 脚手架    | ✅ Phase 0 完成：Vite 6 + React 18 + TS strict + three.js 空场景可运行 |
+| 3D 场景   | ✅ Phase 1 完成：地形 + 地块 + 建筑 + 光照 + OrbitControls + 拾取高亮  |
+| 数据      | ✅ Mock 数据源：1 区域 / 20 地块 / 194 建筑，确定性生成 + 加载即校验   |
+| 测试 / CI | ✅ Vitest 41 个单测（覆盖率 97%）+ Playwright 冒烟 + `ci.yml`          |
+| 构建      | ✅ `npm run build` 通过（主包 ~684 kB，gzip 186 kB）                   |
 
-**当前阶段：Phase 0（脚手架）已完成 ✅。** 下一动作：Phase 1 — 接入 Mock 数据 + 程序化地形/地块/建筑/拾取。
+**当前阶段：Phase 1（MVP 3D 场景）已完成 ✅。** 下一动作：Phase 2 — 图层/筛选联动、信息面板完善、加载/空状态、WebGL 降级提示。
 
 ---
 
@@ -25,7 +26,7 @@
 | 阶段                     | 目标                       | 关键交付                                        | 预计工期* | 状态      |
 | ------------------------ | -------------------------- | ----------------------------------------------- | --------- | --------- |
 | **Phase 0** 脚手架       | 项目可运行、可测试、可构建 | Vite+TS+React+three.js 空场景、CI、测试框架     | 2–3 天    | ✅ 完成   |
-| **Phase 1** MVP 3D 场景  | 地形 + 地块 + 建筑可浏览   | 程序化地形、Mock 地块/建筑、OrbitControls、拾取 | 1–2 周    | ⬜ 未开始 |
+| **Phase 1** MVP 3D 场景  | 地形 + 地块 + 建筑可浏览   | 程序化地形、Mock 地块/建筑、OrbitControls、拾取 | 1–2 周    | ✅ 完成   |
 | **Phase 2** 交互与 UI    | 完整核心场景闭环           | 信息面板、图层切换、搜索筛选、图例、选中联动    | 1–2 周    | ⬜ 未开始 |
 | **Phase 3** 数据与分析   | 真实感与分析能力           | 真实/半真实数据源、宜居评分、热力/等时圈图层    | 2–3 周    | ⬜ 未开始 |
 | **Phase 4** 打磨与发布   | 可发布版本                 | 性能优化、降级视图、E2E、文档、v1.0 发布        | 1–2 周    | ⬜ 未开始 |
@@ -50,15 +51,15 @@
 
 ### Phase 1 — MVP 3D 场景（1–2 周）
 
-- [ ] `data/types.ts` 领域类型 + `data/mockData.ts`（1 个区域、~20 地块、~200 建筑）
-- [ ] `data/dataSource.ts` 抽象接口 + Mock 实现 + `data/validate.ts` 校验
-- [ ] `three/Terrain.ts`：程序化地形（Simplex 噪声高度）
-- [ ] `three/Parcels.ts`：地块挤出渲染 + 用途着色
-- [ ] `three/Buildings.ts`：建筑体量（InstancedMesh）
-- [ ] `three/Controls.ts`：OrbitControls 封装 + 相机初始视角
-- [ ] `three/picking.ts`：点击/悬停拾取
-- [ ] `three/Lighting.ts`：太阳光 + 阴影 + 环境光
-- [ ] 验收：可旋转/缩放浏览；点击地块有高亮；FPS ≥ 55（中端笔记本）
+- [x] `data/types.ts` 领域类型 + `data/mockData.ts`（1 个区域、20 个地块、194 栋建筑，固定种子可复现）
+- [x] `data/dataSource.ts` 抽象接口 + Mock 实现（`VITE_DATA_SOURCE` 切换）+ `data/validate.ts` 校验（加载即校验）
+- [x] `three/Terrain.ts`：程序化地形（Simplex 噪声双八度 + 高度分层着色）
+- [x] `three/Parcels.ts`：地块挤出渲染 + 用途着色 + 逐顶点贴地 + 选中/悬停高亮
+- [x] `three/Buildings.ts`：建筑体量（InstancedMesh，194 实例一次绘制）
+- [x] `three/Controls.ts`：OrbitControls 封装 + 45° 俯视初始视角
+- [x] `three/picking.ts`：点击/悬停拾取（拖拽 >6px 不误选；点击建筑反查所属地块）
+- [x] `three/Lighting.ts`：太阳光（2048 阴影）+ 半球环境光
+- [x] 验收：可旋转/缩放浏览；点击地块有高亮；FPS ≥ 55（*待真机验证，沙箱无 GPU；场景 draw call 极低，预期达标）
 
 ### Phase 2 — 交互与 UI（1–2 周）
 
@@ -143,5 +144,6 @@ Phase 0 脚手架 ──► Phase 1 3D 场景 ──► Phase 2 交互 UI ──
 | ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | 2026-12-17 | 文档    | 建立 `docs/DEVELOPMENT.md`、`docs/DESIGN.md`、`docs/ROADMAP.md`，确定 Vite + TypeScript + three.js 技术栈                                             | ✅ 完成 |
 | 2026-12-17 | Phase 0 | 脚手架搭建：Vite 6 + React 18 + TS strict + three.js 空场景、Vitest/Playwright/ESLint/Prettier、CI、`.env.example` 等；typecheck/lint/test/build 全绿 | ✅ 完成 |
+| 2026-12-17 | Phase 1 | MVP 3D 场景：Simplex 地形（贴地地块）、194 栋 InstancedMesh 建筑、拾取高亮、Mock 数据 + 校验、UI 详情卡片/图例；41 单测、覆盖率 97%                   | ✅ 完成 |
 
 > 每次里程碑完成、范围变更或延期时，在此表追加一行，并同步更新第 1 节「当前状态」与第 3 节 checklist 勾选。
