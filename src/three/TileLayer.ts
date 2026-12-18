@@ -101,6 +101,8 @@ export class TileLayer {
     anchor: GeoAnchor,
     bbox: MetersBBox,
     heightAt: HeightAt = heightField,
+    /** 各向异性上限（由 renderer.capabilities.getMaxAnisotropy() 注入） */
+    maxAnisotropy = 8,
   ) {
     this.group.name = 'tile-layer';
     const target = Math.max((bbox.maxX - bbox.minX) / 4, 150);
@@ -142,7 +144,9 @@ export class TileLayer {
           transparent: true,
           opacity: 0.9,
         });
+        // 纹理带宽优化：sRGB + mipmap（默认开启）+ 各向异性过滤上限
         mat.map!.colorSpace = THREE.SRGBColorSpace;
+        mat.map!.anisotropy = Math.max(1, Math.min(maxAnisotropy, 8));
 
         const mesh = new THREE.Mesh(geo, mat);
         mesh.receiveShadow = false;

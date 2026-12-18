@@ -101,7 +101,7 @@ describe('ParcelList', () => {
   it('renders filtered parcels with count', () => {
     render(<ParcelList {...baseProps} parcels={mockParcels.slice(0, 5)} />);
     expect(screen.getByText('5 / 20')).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getAllByRole('option')).toHaveLength(5); // role=option（listbox 模式）
   });
 
   it('emits select and hover events', () => {
@@ -115,7 +115,7 @@ describe('ParcelList', () => {
         onHover={onHover}
       />,
     );
-    const item = screen.getAllByRole('listitem')[0]!;
+    const item = screen.getAllByRole('option')[0]!;
     fireEvent.click(item);
     expect(onSelect).toHaveBeenCalledWith(mockParcels[0]!.id);
     fireEvent.mouseEnter(item);

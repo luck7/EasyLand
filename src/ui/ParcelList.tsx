@@ -63,6 +63,7 @@ export function ParcelList({
       <div className="chips">
         <button
           type="button"
+          aria-pressed={landUseFilter === 'all'}
           className={landUseFilter === 'all' ? 'active' : ''}
           onClick={() => onFilterChange('all')}
         >
@@ -72,6 +73,7 @@ export function ParcelList({
           <button
             key={use}
             type="button"
+            aria-pressed={landUseFilter === use}
             className={landUseFilter === use ? 'active' : ''}
             onClick={() => onFilterChange(landUseFilter === use ? 'all' : use)}
           >
@@ -97,16 +99,26 @@ export function ParcelList({
           )}
         </div>
       ) : (
-        <ul className="parcel-list">
+        <ul className="parcel-list" role="listbox" aria-label="地块列表">
           {parcels.map((p) => (
             <li
               key={p.id}
+              role="option"
+              tabIndex={0}
+              aria-selected={p.id === selectedId}
               ref={(el) => {
                 if (el) itemRefs.current.set(p.id, el);
                 else itemRefs.current.delete(p.id);
               }}
               className={p.id === selectedId ? 'active' : ''}
               onClick={() => onSelect(p.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelect(p.id);
+                }
+              }}
+              onFocus={() => onHover(p.id)}
               onMouseEnter={() => onHover(p.id)}
               onMouseLeave={() => onHover(null)}
             >

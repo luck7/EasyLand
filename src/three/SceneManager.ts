@@ -12,6 +12,14 @@ import { Parcels } from './Parcels';
 import { Terrain } from './Terrain';
 import { TileLayer, type GeoAnchor } from './TileLayer';
 import type { LayerMode } from './colors';
+import {
+  auditDrawCalls,
+  computeFps,
+  formatAudit,
+  readRenderInfo,
+  type RenderInfoSnapshot,
+} from './perf';
+import { currentDeviceInfo, detectQuality, type QualitySettings } from './quality';
 import { Picking } from './picking';
 
 export interface SceneManagerOptions {
@@ -22,6 +30,8 @@ export interface SceneManagerOptions {
   scores?: Record<string, LivabilityScore>;
   /** 底图地理锚点（局部原点 [0,0] 对应的经纬度） */
   geoAnchor?: GeoAnchor;
+  /** 质量档位（缺省按当前设备自动探测，见 three/quality.ts） */
+  quality?: QualitySettings;
   /** 点击地块（null = 点击空白处取消选中） */
   onParcelSelect?: (parcelId: string | null) => void;
   /** 悬停地块（null = 移出） */
@@ -48,7 +58,9 @@ export class SceneManager {
   private readonly heatOverlay: HeatOverlay;
   private readonly isochrones: Isochrones;
   private readonly container: HTMLElement;
-  private readonly stats = { fps: 0 };
+  private readonly quality: QualitySettings;
+  private readonly stats = { fps: 0, calls: 0, triangles: 0 };
+  private lastAuditAt = 0;
   private readonly centroids = new Map<string, THREE.Vector3>();
   private readonly heightAt: HeightAt;
   private readonly geoAnchor: GeoAnchor;
@@ -63,9 +75,12 @@ export class SceneManager {
   constructor(container: HTMLElement, options: SceneManagerOptions) {
     this.container = container;
 
+    // 质量分层（自适应 LOD）：DPR / 抗锯齿 / 阴影 / 地形细分按设备分级
+    this.quality = options.quality ?? detectQuality(currentDeviceInfo());
+
     // renderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ antialias: this.quality.antialias });
+    this.renderer.setPixelRatio(this.quality.dpr);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.style.display = 'block';
@@ -87,8 +102,8 @@ export class SceneManager {
 
     // 场景模块
     this.heightAt = options.heightAt ?? heightField;
-    this.lighting = new Lighting(this.scene);
-    this.terrain = new Terrain(this.heightAt);
+    this.lighting = new Lighting(this.scene, this.quality.shadowMapSize);
+    this.terrain = new Terrain(this.heightAt, 460, this.quality.terrainSegments);
     this.parcelsView = new Parcels(options.parcels, this.heightAt);
     this.buildingsView = new Buildings(options.buildings, options.parcels, this.heightAt);
     this.scene.add(this.terrain.mesh, this.parcelsView.group, this.buildingsView.mesh);
@@ -194,7 +209,13 @@ export class SceneManager {
       return;
     }
     if (!this.tileLayer) {
-      this.tileLayer = new TileLayer(url, this.geoAnchor, this.tileBBox, this.heightAt);
+      this.tileLayer = new TileLayer(
+        url,
+        this.geoAnchor,
+        this.tileBBox,
+        this.heightAt,
+        this.renderer.capabilities.getMaxAnisotropy(),
+      );
       this.scene.add(this.tileLayer.group);
     }
     this.tileLayer.group.visible = true;
@@ -236,10 +257,27 @@ export class SceneManager {
     this.frames++;
     const now = performance.now();
     if (now - this.lastFpsAt >= 1000) {
-      this.stats.fps = Math.round((this.frames * 1000) / (now - this.lastFpsAt));
+      this.stats.fps = computeFps(this.frames, now - this.lastFpsAt);
+      const counters = readRenderInfo(this.renderer.info.render);
+      this.stats.calls = counters.calls;
+      this.stats.triangles = counters.triangles;
       this.frames = 0;
       this.lastFpsAt = now;
+
+      // draw calls 审计：dev 下每 5s 输出一次（预算见 three/perf.ts）
+      if (import.meta.env.DEV && now - this.lastAuditAt >= 5000) {
+        this.lastAuditAt = now;
+        console.debug('[EasyLand][perf]', formatAudit(this.getPerfSample()));
+        if (auditDrawCalls(this.stats.calls) === 'over-budget') {
+          console.warn('[EasyLand][perf] draw calls 超预算：', this.stats.calls);
+        }
+      }
     }
+  }
+
+  /** 当前渲染采样（fps / draw calls / 三角面），供调试入口与审计使用 */
+  getPerfSample(): RenderInfoSnapshot {
+    return { fps: this.stats.fps, ...readRenderInfo(this.renderer.info.render) };
   }
 
   private resize(): void {

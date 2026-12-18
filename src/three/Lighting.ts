@@ -5,14 +5,14 @@ export class Lighting {
   private readonly hemi: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, shadowMapSize = 2048) {
     this.hemi = new THREE.HemisphereLight(0xbfd9ff, 0x8a9a7b, 0.9);
     scene.add(this.hemi);
 
     this.sun = new THREE.DirectionalLight(0xfff6e5, 1.7);
     this.sun.position.set(140, 180, 90);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
     this.sun.shadow.camera.left = -240;
     this.sun.shadow.camera.right = 240;
     this.sun.shadow.camera.top = 240;

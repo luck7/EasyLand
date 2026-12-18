@@ -12,8 +12,15 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html'],
       include: ['src/**/*.{ts,tsx}'],
-      // three/ 与 App 依赖 WebGL，jsdom 无法覆盖；其余（data/state/utils/ui）须 ≥80%
-      exclude: ['src/main.tsx', 'src/vite-env.d.ts', 'src/**/*.css', 'src/three/**', 'src/App.tsx'],
+      // 例外：SceneManager（WebGLRenderer 构造需真 GPU，App 集成测试以 mock 覆盖接线）、
+      // picking（射线拾取事件仿真由 CI e2e 覆盖）；其余 src/**（含 three 可构造类与 App）须 ≥80%
+      exclude: [
+        'src/main.tsx',
+        'src/vite-env.d.ts',
+        'src/**/*.css',
+        'src/three/SceneManager.ts',
+        'src/three/picking.ts',
+      ],
       thresholds: {
         lines: 80,
         functions: 80,
