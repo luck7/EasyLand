@@ -10,6 +10,7 @@ describe('useEasyLandStore', () => {
       parcelsById: {},
       buildingsPerParcel: {},
       amenitiesByParcel: {},
+      scoresByParcel: {},
       loading: true,
       error: null,
       selectedParcelId: null,
@@ -17,6 +18,7 @@ describe('useEasyLandStore', () => {
       layer: 'landUse',
       search: '',
       landUseFilter: 'all',
+      showBasemap: false,
     });
   });
 
@@ -37,6 +39,8 @@ describe('useEasyLandStore', () => {
     const total = Object.values(s.buildingsPerParcel).reduce((a, b) => a + b, 0);
     expect(total).toBe(mockBuildings.length);
     expect(Object.keys(s.amenitiesByParcel)).toHaveLength(20);
+    expect(Object.keys(s.scoresByParcel)).toHaveLength(20); // 评分模型 v1
+    expect(s.scoresByParcel['parcel-0']!.components).toHaveLength(3);
     expect(s.error).toBeNull();
   });
 
@@ -63,6 +67,13 @@ describe('useEasyLandStore', () => {
     useEasyLandStore.getState().setHovered(null);
     expect(notified).toBeGreaterThan(after);
     unsub();
+  });
+
+  it('toggles basemap', () => {
+    useEasyLandStore.getState().setBasemap(true);
+    expect(useEasyLandStore.getState().showBasemap).toBe(true);
+    useEasyLandStore.getState().setBasemap(false);
+    expect(useEasyLandStore.getState().showBasemap).toBe(false);
   });
 
   it('switches layer, search and land-use filter', () => {

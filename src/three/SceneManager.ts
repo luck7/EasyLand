@@ -1,12 +1,16 @@
 import * as THREE from 'three';
+import type { LivabilityScore } from '../data/livability';
 import type { Building, LandParcel } from '../data/types';
 import { polygonCentroid } from '../utils/geometry';
 import { heightField, type HeightAt } from '../utils/heightfield';
 import { Buildings } from './Buildings';
 import { Controls } from './Controls';
+import { HeatOverlay, type HeatSource } from './HeatOverlay';
+import { Isochrones } from './Isochrones';
 import { Lighting } from './Lighting';
 import { Parcels } from './Parcels';
 import { Terrain } from './Terrain';
+import { TileLayer, type GeoAnchor } from './TileLayer';
 import type { LayerMode } from './colors';
 import { Picking } from './picking';
 
@@ -14,6 +18,10 @@ export interface SceneManagerOptions {
   parcels: LandParcel[];
   buildings: Building[];
   heightAt?: HeightAt;
+  /** 宜居评分模型 v1 结果（热力图数据源；缺省回退 mock 分值） */
+  scores?: Record<string, LivabilityScore>;
+  /** 底图地理锚点（局部原点 [0,0] 对应的经纬度） */
+  geoAnchor?: GeoAnchor;
   /** 点击地块（null = 点击空白处取消选中） */
   onParcelSelect?: (parcelId: string | null) => void;
   /** 悬停地块（null = 移出） */
@@ -37,9 +45,15 @@ export class SceneManager {
   private readonly parcelsView: Parcels;
   private readonly buildingsView: Buildings;
   private readonly picking: Picking;
+  private readonly heatOverlay: HeatOverlay;
+  private readonly isochrones: Isochrones;
   private readonly container: HTMLElement;
   private readonly stats = { fps: 0 };
   private readonly centroids = new Map<string, THREE.Vector3>();
+  private readonly heightAt: HeightAt;
+  private readonly geoAnchor: GeoAnchor;
+  private readonly tileBBox: { minX: number; maxX: number; minZ: number; maxZ: number };
+  private tileLayer: TileLayer | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private focusGoal: { target: THREE.Vector3; camPos: THREE.Vector3 } | null = null;
   private disposed = false;
@@ -72,15 +86,33 @@ export class SceneManager {
     );
 
     // 场景模块
+    this.heightAt = options.heightAt ?? heightField;
     this.lighting = new Lighting(this.scene);
-    this.terrain = new Terrain(options.heightAt ?? heightField);
-    this.parcelsView = new Parcels(options.parcels, options.heightAt ?? heightField);
-    this.buildingsView = new Buildings(
-      options.buildings,
-      options.parcels,
-      options.heightAt ?? heightField,
-    );
+    this.terrain = new Terrain(this.heightAt);
+    this.parcelsView = new Parcels(options.parcels, this.heightAt);
+    this.buildingsView = new Buildings(options.buildings, options.parcels, this.heightAt);
     this.scene.add(this.terrain.mesh, this.parcelsView.group, this.buildingsView.mesh);
+
+    // 分析图层：热力（评分模型 v1）+ 步行等时圈
+    const heatSources: HeatSource[] = options.parcels.map((p) => {
+      const [cx, cz] = polygonCentroid(p.geometry.ring);
+      return { x: cx, z: cz, value: options.scores?.[p.id]?.total ?? p.livabilityScore };
+    });
+    this.heatOverlay = new HeatOverlay(heatSources, this.heightAt);
+    const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    for (const p of options.parcels) {
+      const [cx, cz] = polygonCentroid(p.geometry.ring);
+      bounds.minX = Math.min(bounds.minX, cx);
+      bounds.maxX = Math.max(bounds.maxX, cx);
+      bounds.minZ = Math.min(bounds.minZ, cz);
+      bounds.maxZ = Math.max(bounds.maxZ, cz);
+    }
+    if (!Number.isFinite(bounds.minX))
+      Object.assign(bounds, { minX: -150, maxX: 150, minZ: -100, maxZ: 100 });
+    this.tileBBox = bounds;
+    this.isochrones = new Isochrones([0, 0], this.heightAt); // 等时圈以区域中心（局部原点）为起点
+    this.geoAnchor = options.geoAnchor ?? { lng: 18.0686, lat: 59.3293 };
+    this.scene.add(this.heatOverlay.mesh, this.isochrones.group);
 
     // 相机控制 + 拾取
     this.controls = new Controls(this.camera, this.renderer.domElement);
@@ -145,9 +177,27 @@ export class SceneManager {
     this.parcelsView.setHovered(id);
   }
 
-  /** 图层着色模式（与 Legend 同源） */
+  /** 图层着色模式（与 Legend 同源）；热力/等时圈切换覆盖层可见性 */
   setLayerMode(mode: LayerMode): void {
     this.parcelsView.setLayerMode(mode);
+    this.heatOverlay.mesh.visible = mode === 'heat';
+    this.isochrones.setVisible(mode === 'isochrone');
+  }
+
+  /**
+   * 底图瓦片开关（VITE_MAP_TILE_URL）。url 为空 → 关闭；
+   * 首次开启时按当前地形/范围构建瓦片层。
+   */
+  setBasemap(url: string | null): void {
+    if (!url) {
+      if (this.tileLayer) this.tileLayer.group.visible = false;
+      return;
+    }
+    if (!this.tileLayer) {
+      this.tileLayer = new TileLayer(url, this.geoAnchor, this.tileBBox, this.heightAt);
+      this.scene.add(this.tileLayer.group);
+    }
+    this.tileLayer.group.visible = true;
   }
 
   /** 搜索/筛选拟合：不在集合内的地块淡化 */
@@ -212,6 +262,9 @@ export class SceneManager {
     this.controls.dispose();
     this.parcelsView.dispose();
     this.buildingsView.dispose();
+    this.heatOverlay.dispose();
+    this.isochrones.dispose();
+    this.tileLayer?.dispose();
     this.terrain.dispose();
     this.lighting.dispose();
     this.scene.clear();

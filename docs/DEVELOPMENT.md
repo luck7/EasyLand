@@ -78,13 +78,20 @@ EasyLand/
 │   │   ├── Buildings.ts      # 建筑体量生成
 │   │   ├── Lighting.ts       # 光照、阴影、天空
 │   │   ├── Controls.ts       # OrbitControls 封装与相机动画
+│   │   ├── HeatOverlay.ts   # 宜居热力场（IDW 网格 + 顶点着色平面）
+│   │   ├── Isochrones.ts    # 步行等时圈（75/150/225m 贴地环）
+│   │   ├── TileLayer.ts     # 底图瓦片（WebMercator + 置换贴合地形）
 │   │   └── picking.ts        # 射线拾取：点击/悬停地块
 │   ├── data/
 │   │   ├── types.ts          # LandParcel / District / Building 等领域类型
 │   │   ├── mockData.ts       # 确定性 Mock 数据（1 区域 / 20 地块 / ~194 建筑）
 │   │   ├── amenities.ts      # 周边配套计算（最近设施 + 距离）
 │   │   ├── validate.ts       # 数据校验（环闭合、评分范围、交叉引用）
-│   │   └── dataSource.ts     # 数据源抽象：Mock ↔ API 可切换
+│   │   ├── dataSource.ts     # 数据源抽象：Mock ↔ API 可切换
+│   │   ├── apiDataSource.ts  # HTTP 数据源（fetch + 缓存 + 契约校验）
+│   │   ├── normalize.ts      # 脏数据规范化（环闭合/转型/钳制/丢弃报告）
+│   │   ├── livability.ts     # 宜居评分模型 v1（加权分项，可解释）
+│   │   └── dem.ts            # DEM 采样（双线性）+ 加载胶水（失败回退）
 │   ├── ui/                   # React 组件
 │   │   ├── Toolbar.tsx       # 悬浮图层切换（用途/配套/交通/高程）
 │   │   ├── Legend.tsx        # 图例（与场景着色同源 colors.ts，随图层变化）
@@ -123,13 +130,58 @@ EasyLand/
 cp .env.example .env.local
 ```
 
-| 变量                | 必填         | 说明                           | 示例                                                 |
-| ------------------- | ------------ | ------------------------------ | ---------------------------------------------------- |
-| `VITE_DATA_SOURCE`  | 否           | 数据源：`mock`（默认）或 `api` | `mock`                                               |
-| `VITE_API_BASE_URL` | `api` 时必填 | 后端/数据服务地址              | `https://api.example.com`                            |
-| `VITE_MAP_TILE_URL` | 否           | 底图瓦片服务（接入真实地图时） | `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png` |
+| 变量                | 必填         | 说明                                                     | 示例                                                 |
+| ------------------- | ------------ | -------------------------------------------------------- | ---------------------------------------------------- |
+| `VITE_DATA_SOURCE`  | 否           | 数据源：`mock`（默认）或 `api`                           | `mock`                                               |
+| `VITE_API_BASE_URL` | `api` 时必填 | 后端/数据服务地址（同源留空字符串即可）                  | `https://api.example.com`                            |
+| `VITE_MAP_TILE_URL` | 否           | 底图瓦片 URL 模板；**留空则底图功能关闭**                | `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png` |
+| `VITE_DEM_URL`      | 否           | DEM 灰度高程图 URL；留空/加载失败回退程序化 Simplex 地形 | `/dem/terrain.png`                                   |
 
 > Vite 只暴露以 `VITE_` 开头的变量到前端。任何变量一旦进入前端包即视为公开，**不得放服务端密钥**。
+
+### 4.1 API 数据契约（`VITE_DATA_SOURCE=api`）
+
+- 端点：`${VITE_API_BASE_URL}/api/district.json`（GET JSON；`ApiDataSource` 带内存缓存，加载后经 `normalize` + `validateDataset` 双重把关）。
+- 捆绑数据集：`public/api/district.json`，由 `python3 scripts/generate_assets.py` **确定性**生成（30 地块 / 282 建筑，半真实布局）；`tests/unit/apiFixture.test.ts` 契约测试要求零丢弃通过校验。
+- 形状（坐标为局部米制，原点 = 区域中心）：
+
+```json
+{
+  "district": { "id": "district-api", "name": "松林湾", "center": [0, 0], "radiusM": 211 },
+  "features": [
+    {
+      "kind": "parcel",
+      "properties": {
+        "id": "parcel-0",
+        "name": "松林湾 1 号",
+        "landUse": "residential",
+        "areaSqm": 2744,
+        "livabilityScore": 76
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [0, 0],
+            [58, 0],
+            [58, 48],
+            [0, 48],
+            [0, 0]
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "building",
+      "properties": { "id": "bld-0", "parcelId": "parcel-0", "floors": 6, "heightM": 19.2 },
+      "geometry": {}
+    }
+  ]
+}
+```
+
+- `kind` ∈ `parcel` | `building`（建筑含 `parcelId`、`floors`、`heightM`）；`landUse` ∈ `residential | commercial | park | school | hospital | transport | other`。
+- 脏数据由 `src/data/normalize.ts` 规范化：环自动闭合、字符串数字转型、评分钳制 0–100、缺失面积用鞋带公式推导、`elevationM` 按当前高度场重算（与渲染地形一致）；无效/重复 `id`、坏坐标、孤儿建筑引用、未知 `kind` 进入 `dropped[]` 报告。
 
 ---
 

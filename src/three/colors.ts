@@ -27,7 +27,7 @@ export function landUseHex(landUse: LandUse): string {
 }
 
 /** 图层着色模式（与 store 的 LayerName 结构一致） */
-export type LayerMode = 'landUse' | 'amenity' | 'transport' | 'elevation';
+export type LayerMode = 'landUse' | 'amenity' | 'transport' | 'elevation' | 'heat' | 'isochrone';
 
 export interface GradientStop {
   t: number;
@@ -35,7 +35,7 @@ export interface GradientStop {
 }
 
 /** 渐变色带：场景着色与图例渲染共用同一定义 */
-export const GRADIENTS: Record<'elevation' | 'score' | 'distance', GradientStop[]> = {
+export const GRADIENTS: Record<'elevation' | 'score' | 'distance' | 'heat', GradientStop[]> = {
   // 高程：低地绿 → 中坡黄 → 高地褐
   elevation: [
     { t: 0, color: 0x6ba368 },
@@ -52,6 +52,13 @@ export const GRADIENTS: Record<'elevation' | 'score' | 'distance', GradientStop[
   distance: [
     { t: 0, color: 0x27ae60 },
     { t: 1, color: 0x95a5a6 },
+  ],
+  // 宜居热力（评分模型 v1 总分）：低 → 高（蓝 → 红 → 黄）
+  heat: [
+    { t: 0, color: 0x1e3a8a },
+    { t: 0.4, color: 0xdc2626 },
+    { t: 0.7, color: 0xf59e0b },
+    { t: 1, color: 0xfde047 },
   ],
 };
 

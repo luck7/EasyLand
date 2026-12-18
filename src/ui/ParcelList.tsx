@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { LAND_USE_LABELS, landUseHex } from '../three/colors';
+import type { LivabilityScore } from '../data/livability';
 import type { LandParcel, LandUse } from '../data/types';
 
 interface ParcelListProps {
@@ -9,6 +10,8 @@ interface ParcelListProps {
   search: string;
   landUseFilter: LandUse | 'all';
   availableUses: readonly LandUse[];
+  /** 宜居评分模型 v1（缺省回退 mock 分值） */
+  scores?: Record<string, LivabilityScore>;
   onSearch: (q: string) => void;
   onFilterChange: (use: LandUse | 'all') => void;
   onHover: (id: string | null) => void;
@@ -23,6 +26,7 @@ export function ParcelList({
   search,
   landUseFilter,
   availableUses,
+  scores,
   onSearch,
   onFilterChange,
   onHover,
@@ -108,7 +112,7 @@ export function ParcelList({
             >
               <span className="swatch" style={{ background: landUseHex(p.landUse) }} />
               <span className="name">{p.name}</span>
-              <span className="score">{p.livabilityScore} 分</span>
+              <span className="score">{scores?.[p.id]?.total ?? p.livabilityScore} 分</span>
             </li>
           ))}
         </ul>
