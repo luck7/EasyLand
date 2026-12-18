@@ -64,6 +64,7 @@ export const useEasyLandStore = create<EasyLandState>((set, get) => ({
       parcelsById,
       buildingsPerParcel,
       amenitiesByParcel: computeAmenities(district),
+      loading: false, // 成功路径必须结束加载态，否则遮罩永驻并拦截指针事件
       error: null,
     });
   },
