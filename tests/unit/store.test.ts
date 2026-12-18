@@ -9,26 +9,34 @@ describe('useEasyLandStore', () => {
       buildings: [],
       parcelsById: {},
       buildingsPerParcel: {},
+      amenitiesByParcel: {},
       loading: true,
       error: null,
       selectedParcelId: null,
+      hoveredParcelId: null,
       layer: 'landUse',
+      search: '',
+      landUseFilter: 'all',
     });
   });
 
-  it('defaults to landUse layer and no selection', () => {
+  it('defaults to landUse layer, no selection, empty filter', () => {
     const s = useEasyLandStore.getState();
     expect(s.layer).toBe('landUse');
     expect(s.selectedParcelId).toBeNull();
+    expect(s.hoveredParcelId).toBeNull();
+    expect(s.search).toBe('');
+    expect(s.landUseFilter).toBe('all');
     expect(s.loading).toBe(true);
   });
 
-  it('setData indexes parcels and counts buildings per parcel', () => {
+  it('setData indexes parcels, counts buildings and computes amenities', () => {
     useEasyLandStore.getState().setData(mockDistrict, mockBuildings);
     const s = useEasyLandStore.getState();
     expect(Object.keys(s.parcelsById)).toHaveLength(20);
     const total = Object.values(s.buildingsPerParcel).reduce((a, b) => a + b, 0);
     expect(total).toBe(mockBuildings.length);
+    expect(Object.keys(s.amenitiesByParcel)).toHaveLength(20);
     expect(s.error).toBeNull();
   });
 
@@ -39,9 +47,27 @@ describe('useEasyLandStore', () => {
     expect(useEasyLandStore.getState().selectedParcelId).toBeNull();
   });
 
-  it('switches layer', () => {
-    useEasyLandStore.getState().setLayer('transport');
-    expect(useEasyLandStore.getState().layer).toBe('transport');
+  it('setHovered ignores duplicate values (prevents scene<->list loops)', () => {
+    let notified = 0;
+    const unsub = useEasyLandStore.subscribe(() => notified++);
+    useEasyLandStore.getState().setHovered('p1');
+    const after = notified;
+    useEasyLandStore.getState().setHovered('p1'); // same value → no notify
+    expect(notified).toBe(after);
+    useEasyLandStore.getState().setHovered(null);
+    expect(notified).toBeGreaterThan(after);
+    unsub();
+  });
+
+  it('switches layer, search and land-use filter', () => {
+    const s = useEasyLandStore.getState();
+    s.setLayer('transport');
+    s.setSearch('公园');
+    s.setLandUseFilter('park');
+    const after = useEasyLandStore.getState();
+    expect(after.layer).toBe('transport');
+    expect(after.search).toBe('公园');
+    expect(after.landUseFilter).toBe('park');
   });
 
   it('setLoading / setError', () => {

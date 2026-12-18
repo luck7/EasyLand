@@ -1,24 +1,59 @@
 import * as THREE from 'three';
 import { heightField, type HeightAt } from '../utils/heightfield';
+import { polygonCentroid } from '../utils/geometry';
 import type { LandParcel } from '../data/types';
-import { LAND_USE_COLORS } from './colors';
+import { GRADIENTS, LAND_USE_COLORS, sampleGradient, type LayerMode } from './colors';
 
 const EXTRUDE_DEPTH = 0.5;
 const SELECT_EMISSIVE = 0x666666;
 const HOVER_EMISSIVE = 0x333333;
+const FILTERED_OPACITY = 0.12;
+
+interface ParcelMeta {
+  landUse: LandParcel['landUse'];
+  score: number;
+  elevation: number;
+  distFromCenter: number;
+}
 
 /**
- * 地块渲染：挤出多边形 + 用途着色，底部贴合地形（逐顶点高度偏移）。
- * 拾取目标带 userData.parcelId；选中/悬停通过 emissive 高亮。
+ * 地块渲染：挤出多边形 + 多图层着色，底部贴合地形（逐顶点高度偏移）。
+ * - 图层模式：用途 / 配套评分 / 交通距离 / 高程（颜色与 Legend 同源）
+ * - 选中/悬停 emissive 高亮；被搜索筛掉的地块淡化（opacity）
  */
 export class Parcels {
   readonly group = new THREE.Group();
+  private readonly meshById = new Map<string, THREE.Mesh>();
   private readonly matById = new Map<string, THREE.MeshStandardMaterial>();
+  private readonly metaById = new Map<string, ParcelMeta>();
+  private readonly elevationRange: [number, number];
+  private readonly distanceRange: [number, number];
   private selectedId: string | null = null;
   private hoveredId: string | null = null;
+  private layerMode: LayerMode = 'landUse';
+  private readonly filteredOut = new Set<string>();
 
   constructor(parcels: LandParcel[], heightAt: HeightAt = heightField) {
     this.group.name = 'parcels';
+
+    let elevMin = Infinity;
+    let elevMax = -Infinity;
+    let distMax = 0;
+    for (const p of parcels) {
+      const [cx, cz] = polygonCentroid(p.geometry.ring);
+      elevMin = Math.min(elevMin, p.elevationM);
+      elevMax = Math.max(elevMax, p.elevationM);
+      distMax = Math.max(distMax, Math.hypot(cx, cz));
+      this.metaById.set(p.id, {
+        landUse: p.landUse,
+        score: p.livabilityScore,
+        elevation: p.elevationM,
+        distFromCenter: Math.hypot(cx, cz),
+      });
+    }
+    this.elevationRange = [elevMin, elevMax];
+    this.distanceRange = [0, Math.max(distMax, 1)];
+
     for (const parcel of parcels) {
       const shape = new THREE.Shape();
       const ring = parcel.geometry.ring;
@@ -54,8 +89,50 @@ export class Parcels {
       mesh.receiveShadow = true;
       mesh.userData.parcelId = parcel.id;
       mesh.name = `parcel:${parcel.id}`;
+      this.meshById.set(parcel.id, mesh);
       this.matById.set(parcel.id, mat);
       this.group.add(mesh);
+    }
+  }
+
+  private colorFor(id: string): number {
+    const meta = this.metaById.get(id);
+    if (!meta) return LAND_USE_COLORS.other;
+    switch (this.layerMode) {
+      case 'landUse':
+        return LAND_USE_COLORS[meta.landUse];
+      case 'amenity':
+        return sampleGradient(GRADIENTS.score, meta.score / 100);
+      case 'transport': {
+        const [dMin, dMax] = this.distanceRange;
+        return sampleGradient(GRADIENTS.distance, (meta.distFromCenter - dMin) / (dMax - dMin));
+      }
+      case 'elevation': {
+        const [eMin, eMax] = this.elevationRange;
+        const span = Math.max(eMax - eMin, 1e-9);
+        return sampleGradient(GRADIENTS.elevation, (meta.elevation - eMin) / span);
+      }
+    }
+  }
+
+  /** 切换图层着色模式并整体重着色 */
+  setLayerMode(mode: LayerMode): void {
+    if (this.layerMode === mode) return;
+    this.layerMode = mode;
+    for (const [id, mat] of this.matById) mat.color.setHex(this.colorFor(id));
+  }
+
+  /** 搜索/筛选命中的地块保留，其余淡化（不隐藏，保持空间上下文） */
+  setFilteredOut(ids: ReadonlySet<string>): void {
+    if (ids.size === this.filteredOut.size && [...ids].every((i) => this.filteredOut.has(i)))
+      return;
+    this.filteredOut.clear();
+    for (const id of ids) this.filteredOut.add(id);
+    for (const [id, mat] of this.matById) {
+      const dim = this.filteredOut.has(id);
+      mat.transparent = dim;
+      mat.opacity = dim ? FILTERED_OPACITY : 1;
+      mat.depthWrite = !dim;
     }
   }
 
@@ -94,5 +171,9 @@ export class Parcels {
       else if (mat) mat.dispose();
     });
     this.group.clear();
+    this.meshById.clear();
+    this.matById.clear();
+    this.metaById.clear();
+    this.filteredOut.clear();
   }
 }

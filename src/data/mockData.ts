@@ -80,11 +80,18 @@ export function buildMockDataset(seed = GRID_SEED): MockDataset {
     nodes.push(row);
   }
 
-  // 2) 地块
+  // 2) 地块（公共设施用可读名称，其余为编号）
+  const FACILITY_NAMES: Record<string, string[]> = {
+    school: ['晴川小学'],
+    hospital: ['晴川社区医院'],
+    park: ['柳影公园', '中央公园'],
+    transport: ['晴川地铁站'],
+  };
   const parcels: LandParcel[] = [];
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < COLS; i++) {
       const landUse = LAND_USE_LAYOUT[j]![i]!;
+      const seq = j * COLS + i;
       const ring: [number, number][] = [
         [nodes[j]![i]!.x, nodes[j]![i]!.z],
         [nodes[j]![i + 1]!.x, nodes[j]![i + 1]!.z],
@@ -94,9 +101,11 @@ export function buildMockDataset(seed = GRID_SEED): MockDataset {
       const geometry: GeoPolygon = { ring: [...ring, ring[0]!] };
       const [cx, cz] = polygonCentroid(ring);
       const [scoreMin, scoreMax] = SCORE_RANGE[landUse];
+      const facilityPool = FACILITY_NAMES[landUse];
+      const name = facilityPool?.length ? facilityPool.shift()! : `地块 ${seq + 1} 号`;
       parcels.push({
-        id: `parcel-${j * COLS + i}`,
-        name: `地块 ${j * COLS + i + 1} 号`,
+        id: `parcel-${seq}`,
+        name,
         landUse,
         areaSqm: Math.round(ringArea(ring)),
         livabilityScore: Math.round(randomInRange(rng, scoreMin, scoreMax)),

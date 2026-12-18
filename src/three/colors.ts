@@ -25,3 +25,67 @@ export const LAND_USE_LABELS: Record<LandUse, string> = {
 export function landUseHex(landUse: LandUse): string {
   return `#${LAND_USE_COLORS[landUse].toString(16).padStart(6, '0')}`;
 }
+
+/** 图层着色模式（与 store 的 LayerName 结构一致） */
+export type LayerMode = 'landUse' | 'amenity' | 'transport' | 'elevation';
+
+export interface GradientStop {
+  t: number;
+  color: number;
+}
+
+/** 渐变色带：场景着色与图例渲染共用同一定义 */
+export const GRADIENTS: Record<'elevation' | 'score' | 'distance', GradientStop[]> = {
+  // 高程：低地绿 → 中坡黄 → 高地褐
+  elevation: [
+    { t: 0, color: 0x6ba368 },
+    { t: 0.5, color: 0xc9b458 },
+    { t: 1, color: 0x8b7355 },
+  ],
+  // 宜居评分（配套设施代理）：低分红 → 中黄 → 高绿
+  score: [
+    { t: 0, color: 0xe74c3c },
+    { t: 0.5, color: 0xf1c40f },
+    { t: 1, color: 0x2ecc71 },
+  ],
+  // 距中心距离（交通可达代理）：近绿 → 远灰
+  distance: [
+    { t: 0, color: 0x27ae60 },
+    { t: 1, color: 0x95a5a6 },
+  ],
+};
+
+function hexToRgb(hex: number): [number, number, number] {
+  return [(hex >> 16) & 0xff, (hex >> 8) & 0xff, hex & 0xff];
+}
+
+/** 按 t ∈ [0,1] 在色带上取样，返回十进制颜色 */
+export function sampleGradient(stops: GradientStop[], t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  if (stops.length === 0) return 0xffffff;
+  const first = stops[0]!;
+  if (x <= first.t) return first.color;
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1]!;
+    const b = stops[i]!;
+    if (x <= b.t) {
+      const span = Math.max(b.t - a.t, 1e-9);
+      const k = (x - a.t) / span;
+      const ca = hexToRgb(a.color);
+      const cb = hexToRgb(b.color);
+      const r = Math.round(ca[0] + (cb[0] - ca[0]) * k);
+      const g = Math.round(ca[1] + (cb[1] - ca[1]) * k);
+      const bl = Math.round(ca[2] + (cb[2] - ca[2]) * k);
+      return (r << 16) | (g << 8) | bl;
+    }
+  }
+  return stops[stops.length - 1]!.color;
+}
+
+/** 色带 → CSS linear-gradient 字符串（图例用） */
+export function gradientCss(stops: GradientStop[]): string {
+  const parts = stops.map(
+    (s) => `#${s.color.toString(16).padStart(6, '0')} ${Math.round(s.t * 100)}%`,
+  );
+  return `linear-gradient(90deg, ${parts.join(', ')})`;
+}

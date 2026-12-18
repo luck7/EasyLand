@@ -25,6 +25,11 @@ export class Controls {
     this.controls.update();
   }
 
+  /** 视线目标点（只读引用，供聚焦动画读写） */
+  get target(): THREE.Vector3 {
+    return this.controls.target;
+  }
+
   update(): void {
     this.controls.update();
   }
