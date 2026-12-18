@@ -18,7 +18,7 @@
 | 测试 / CI | ✅ Vitest 123 个单测（27 文件）+ Playwright E2E 关键路径 + CI 双 job         |
 | 构建      | ✅ `npm run build` 通过（主包 ~710 kB 内）                                   |
 
-**当前阶段：Phase 4（打磨与发布）实现完成 ✅（自适应 LOD、可达性/响应式、E2E 关键路径、覆盖率 ≥80%、README/CHANGELOG）。** 下一动作：合并 PR → 发布 v1.0（tag + GitHub Release）→ 部署静态托管。
+**当前阶段：Phase 0–4 全部完成 ✅，v1.0.0 已发布（tag + GitHub Release），GitHub Pages 已部署（<https://luck7.github.io/EasyLand/>）。** 下一动作：按需进入 Phase 5（扩展）或观察线上反馈。
 
 ---
 
@@ -30,7 +30,7 @@
 | **Phase 1** MVP 3D 场景  | 地形 + 地块 + 建筑可浏览   | 程序化地形、Mock 地块/建筑、OrbitControls、拾取 | 1–2 周    | ✅ 完成   |
 | **Phase 2** 交互与 UI    | 完整核心场景闭环           | 信息面板、图层切换、搜索筛选、图例、选中联动    | 1–2 周    | ✅ 完成   |
 | **Phase 3** 数据与分析   | 真实感与分析能力           | 真实/半真实数据源、宜居评分、热力/等时圈图层    | 2–3 周    | ✅ 完成   |
-| **Phase 4** 打磨与发布   | 可发布版本                 | 性能优化、降级视图、E2E、文档、v1.0 发布        | 1–2 周    | ✅ 完成*  |
+| **Phase 4** 打磨与发布   | 可发布版本                 | 性能优化、降级视图、E2E、文档、v1.0 发布        | 1–2 周    | ✅ 完成   |
 | **Phase 5** 扩展（可选） | 增长功能                   | 账号/收藏/分享、方案对比、PWA                   | 按需排期  | ⬜ 未开始 |
 
 \* 工期为单人全职估算，供排期参考；实际随数据接入难度调整。
@@ -89,8 +89,9 @@
 - [x] E2E 关键路径（加载 → 拾取 → 面板 → 图层切换）：`tests/e2e/criticalPath.spec.ts` + smoke（**CI 增设 e2e job**）；沙箱浏览器 CDN 不可达 → jsdom 集成测试 `tests/unit/criticalPath.test.tsx` 等价覆盖（加载/拾取/面板/图层/键盘/筛选/错误/降级八条路径）
 - [x] 覆盖率门槛达标：v8 全量 **95%+ 行覆盖**（门槛 lines/funcs/branches/stmts ≥80%，含 App 与 three 可构造类；仅 `SceneManager.ts`/`picking.ts` 例外，前者由 mock 接线测试、后者由 E2E 覆盖）
 - [x] README 补全（特性、架构 mermaid、快速开始、环境变量、测试策略、部署说明）、`CHANGELOG.md`（Keep a Changelog，1.0.0 条目）
-- [ ] 发布 v1.0（tag + GitHub Release）、部署到静态托管 —— \*待合并后执行（需用户确认发布与托管方式）
-- [ ] 验收：生产构建可访问、CI 全绿、文档与代码一致 —— \*待 PR 合并时以 CI 结果核验
+- [x] 发布 v1.0（tag + GitHub Release）：`v1.0.0` @ `2318539`（2026-12-18 发布，附 CHANGELOG 1.0.0）
+- [x] 部署到静态托管：GitHub Pages 工作流（push main 自动构建发布），站点 <https://luck7.github.io/EasyLand/>（部署 run build+deploy 双 job success）
+- [x] 验收：生产构建可访问、CI 全绿（`ci` + `e2e` 双 job pass，PR #7）、文档与代码一致
 
 ### Phase 5 — 扩展（可选，按需）
 
@@ -141,13 +142,14 @@ Phase 0 脚手架 ──► Phase 1 3D 场景 ──► Phase 2 交互 UI ──
 
 ## 7. 进度日志
 
-| 日期       | 阶段    | 内容                                                                                                                                                                                                             | 状态                       |
-| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| 2026-12-17 | 文档    | 建立 `docs/DEVELOPMENT.md`、`docs/DESIGN.md`、`docs/ROADMAP.md`，确定 Vite + TypeScript + three.js 技术栈                                                                                                        | ✅ 完成                    |
-| 2026-12-17 | Phase 0 | 脚手架搭建：Vite 6 + React 18 + TS strict + three.js 空场景、Vitest/Playwright/ESLint/Prettier、CI、`.env.example` 等；typecheck/lint/test/build 全绿                                                            | ✅ 完成                    |
-| 2026-12-17 | Phase 1 | MVP 3D 场景：Simplex 地形（贴地地块）、194 栋 InstancedMesh 建筑、拾取高亮、Mock 数据 + 校验、UI 详情卡片/图例；41 单测、覆盖率 97%                                                                              | ✅ 完成                    |
-| 2026-12-18 | Phase 2 | 交互与 UI：4 图层着色 + 动态图例、搜索/筛选双向联动（淡化 + 聚焦 + 自动滚动）、周边配套、悬浮工具栏、WebGL 降级；52 单测、覆盖率 96%（首次实现因未提交丢失，本次重建并即时提交）                                 | ✅ 完成                    |
-| 2026-12-18 | Phase 3 | 数据与分析：API 半真实数据集（生成脚本 + 契约测试）、DEM/程序化混合高度场、底图瓦片、评分模型 v1（分项可解释）、IDW 热力 + 步行等时圈、normalize 脏数据处理；101 单测、六图层切换均 < 200ms                      | ✅ 完成                    |
-| 2026-12-18 | Phase 4 | 打磨与发布：自适应 LOD 质量分层 + draw calls 审计、ARIA/键盘快捷键/触摸/响应式、E2E 关键路径（CI 新增 e2e job + jsdom 等价集成测试）、覆盖率纳入 App/three 可构造类（95%+）、README/CHANGELOG 补全；123 单测全绿 | ✅ 完成（发布/部署待确认） |
+| 日期       | 阶段    | 内容                                                                                                                                                                                                             | 状态    |
+| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 2026-12-17 | 文档    | 建立 `docs/DEVELOPMENT.md`、`docs/DESIGN.md`、`docs/ROADMAP.md`，确定 Vite + TypeScript + three.js 技术栈                                                                                                        | ✅ 完成 |
+| 2026-12-17 | Phase 0 | 脚手架搭建：Vite 6 + React 18 + TS strict + three.js 空场景、Vitest/Playwright/ESLint/Prettier、CI、`.env.example` 等；typecheck/lint/test/build 全绿                                                            | ✅ 完成 |
+| 2026-12-17 | Phase 1 | MVP 3D 场景：Simplex 地形（贴地地块）、194 栋 InstancedMesh 建筑、拾取高亮、Mock 数据 + 校验、UI 详情卡片/图例；41 单测、覆盖率 97%                                                                              | ✅ 完成 |
+| 2026-12-18 | Phase 2 | 交互与 UI：4 图层着色 + 动态图例、搜索/筛选双向联动（淡化 + 聚焦 + 自动滚动）、周边配套、悬浮工具栏、WebGL 降级；52 单测、覆盖率 96%（首次实现因未提交丢失，本次重建并即时提交）                                 | ✅ 完成 |
+| 2026-12-18 | Phase 3 | 数据与分析：API 半真实数据集（生成脚本 + 契约测试）、DEM/程序化混合高度场、底图瓦片、评分模型 v1（分项可解释）、IDW 热力 + 步行等时圈、normalize 脏数据处理；101 单测、六图层切换均 < 200ms                      | ✅ 完成 |
+| 2026-12-18 | Phase 4 | 打磨与发布：自适应 LOD 质量分层 + draw calls 审计、ARIA/键盘快捷键/触摸/响应式、E2E 关键路径（CI 新增 e2e job + jsdom 等价集成测试）、覆盖率纳入 App/three 可构造类（97%+）、README/CHANGELOG 补全；123 单测全绿 | ✅ 完成 |
+| 2026-12-18 | v1.0.0  | 发布：PR #7 合并（`2318539`）→ CI 双 job 全绿 → tag `v1.0.0` + GitHub Release → GitHub Pages 自动部署 success（luck7.github.io/EasyLand）                                                                        | ✅ 完成 |
 
 > 每次里程碑完成、范围变更或延期时，在此表追加一行，并同步更新第 1 节「当前状态」与第 3 节 checklist 勾选。
