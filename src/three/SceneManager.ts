@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { Building, LandParcel } from '../data/types';
+import { polygonCentroid } from '../utils/geometry';
 import { heightField, type HeightAt } from '../utils/heightfield';
 import { Buildings } from './Buildings';
 import { Controls } from './Controls';
 import { Lighting } from './Lighting';
 import { Parcels } from './Parcels';
 import { Terrain } from './Terrain';
+import type { LayerMode } from './colors';
 import { Picking } from './picking';
 
 export interface SceneManagerOptions {
@@ -14,6 +16,8 @@ export interface SceneManagerOptions {
   heightAt?: HeightAt;
   /** 点击地块（null = 点击空白处取消选中） */
   onParcelSelect?: (parcelId: string | null) => void;
+  /** 悬停地块（null = 移出） */
+  onParcelHover?: (parcelId: string | null) => void;
 }
 
 /**
@@ -35,7 +39,9 @@ export class SceneManager {
   private readonly picking: Picking;
   private readonly container: HTMLElement;
   private readonly stats = { fps: 0 };
+  private readonly centroids = new Map<string, THREE.Vector3>();
   private resizeObserver: ResizeObserver | null = null;
+  private focusGoal: { target: THREE.Vector3; camPos: THREE.Vector3 } | null = null;
   private disposed = false;
   private frames = 0;
   private lastFpsAt = performance.now();
@@ -79,14 +85,25 @@ export class SceneManager {
     // 相机控制 + 拾取
     this.controls = new Controls(this.camera, this.renderer.domElement);
     const onParcelSelect = options.onParcelSelect;
+    const onParcelHover = options.onParcelHover;
     this.picking = new Picking(
       this.camera,
       this.renderer.domElement,
       () => [this.parcelsView.group, this.buildingsView.mesh],
       this.resolveHit,
       (id) => onParcelSelect?.(id),
-      (id) => this.parcelsView.setHovered(id),
+      (id) => {
+        this.parcelsView.setHovered(id);
+        onParcelHover?.(id);
+      },
     );
+
+    // 聚焦动画：用户开始操作时取消
+    for (const parcel of options.parcels) {
+      const [cx, cz] = polygonCentroid(parcel.geometry.ring);
+      this.centroids.set(parcel.id, new THREE.Vector3(cx, 0, cz));
+    }
+    this.renderer.domElement.addEventListener('pointerdown', this.cancelFocus);
 
     this.resize();
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -123,8 +140,46 @@ export class SceneManager {
     this.parcelsView.setSelected(id);
   }
 
+  /** 外部（UI store）同步悬停状态 → 场景高亮 */
+  setHoveredParcel(id: string | null): void {
+    this.parcelsView.setHovered(id);
+  }
+
+  /** 图层着色模式（与 Legend 同源） */
+  setLayerMode(mode: LayerMode): void {
+    this.parcelsView.setLayerMode(mode);
+  }
+
+  /** 搜索/筛选拟合：不在集合内的地块淡化 */
+  setFilteredOut(ids: ReadonlySet<string>): void {
+    this.parcelsView.setFilteredOut(ids);
+  }
+
+  /** 相机飞向地块（列表点击触发；用户按下指针即取消） */
+  focusParcel(id: string): void {
+    const c = this.centroids.get(id);
+    if (!c) return;
+    const target = new THREE.Vector3(c.x, c.y + 2, c.z);
+    const dir = this.camera.position.clone().sub(this.controls.target);
+    const dist = Math.min(Math.max(dir.length() * 0.7, 70), 150);
+    dir.normalize();
+    this.focusGoal = { target, camPos: target.clone().addScaledVector(dir, dist) };
+  }
+
+  private cancelFocus = (): void => {
+    this.focusGoal = null;
+  };
+
   private tick(): void {
     if (this.disposed) return;
+
+    if (this.focusGoal) {
+      const k = 0.12;
+      this.controls.target.lerp(this.focusGoal.target, k);
+      this.camera.position.lerp(this.focusGoal.camPos, k);
+      if (this.controls.target.distanceTo(this.focusGoal.target) < 0.5) this.focusGoal = null;
+    }
+
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
 
@@ -152,6 +207,7 @@ export class SceneManager {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver?.disconnect();
+    this.renderer.domElement.removeEventListener('pointerdown', this.cancelFocus);
     this.picking.dispose();
     this.controls.dispose();
     this.parcelsView.dispose();
