@@ -32,6 +32,7 @@ export function Toolbar({
           key={value}
           type="button"
           title={title}
+          aria-pressed={layer === value}
           className={layer === value ? 'active' : ''}
           onClick={() => onLayerChange(value)}
         >
@@ -46,6 +47,7 @@ export function Toolbar({
             ? '叠加 OpenStreetMap 风格底图瓦片（VITE_MAP_TILE_URL）'
             : '未配置 VITE_MAP_TILE_URL，无法加载底图'
         }
+        aria-pressed={showBasemap}
         className={showBasemap ? 'active' : ''}
         disabled={!basemapAvailable}
         onClick={() => onBasemapToggle(!showBasemap)}

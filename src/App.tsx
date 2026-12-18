@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createDataSource } from './data/dataSource';
 import { loadDemHeightField } from './data/dem';
 import { applyHeightField } from './data/normalize';
-import { useEasyLandStore } from './state/store';
+import { useEasyLandStore, type LayerName } from './state/store';
 import { SceneManager } from './three/SceneManager';
 import { heightField, type HeightAt } from './utils/heightfield';
 import { isWebGLAvailable } from './utils/webgl';
@@ -150,6 +150,30 @@ export default function App() {
     managerRef.current?.setBasemap(showBasemap && tileUrl ? tileUrl : null);
   }, [showBasemap, tileUrl, district, heightAt]);
 
+  // 键盘可达（Phase 4）：Esc 取消选中；1–6 切换图层（输入框聚焦时不拦截）
+  useEffect(() => {
+    const LAYERS: LayerName[] = [
+      'landUse',
+      'amenity',
+      'transport',
+      'elevation',
+      'heat',
+      'isochrone',
+    ];
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.key === 'Escape') {
+        if (useEasyLandStore.getState().selectedParcelId) selectParcel(null);
+        return;
+      }
+      const idx = '123456'.indexOf(e.key);
+      if (idx >= 0 && !e.metaKey && !e.ctrlKey && !e.altKey) setLayer(LAYERS[idx]!);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectParcel, setLayer]);
+
   const selected = selectedParcelId ? (parcelsById[selectedParcelId] ?? null) : null;
   const selectedAmenities = selectedParcelId ? (amenitiesByParcel[selectedParcelId] ?? []) : [];
 
@@ -165,9 +189,24 @@ export default function App() {
         <span className="badge">{district ? district.name : '加载中…'}</span>
       </header>
 
+      {/* 屏幕阅读器状态播报：加载/错误/结果数/选中（aria-live） */}
+      <div className="sr-only" role="status" aria-live="polite">
+        {loading
+          ? '正在加载场景'
+          : error
+            ? `加载失败：${error}`
+            : `${filteredParcels.length} / ${parcels.length} 个地块${selected ? `，已选中 ${selected.name}` : ''}`}
+      </div>
+
       <main className="app-main">
         <div className="scene-wrap">
-          <div ref={canvasRef} className="scene-container" data-testid="scene-container" />
+          <div
+            ref={canvasRef}
+            className="scene-container"
+            data-testid="scene-container"
+            role="img"
+            aria-label={`${district ? district.name : '区域'} 3D 场景画布；等价操作请使用右侧地块列表`}
+          />
           <Toolbar
             layer={layer}
             showBasemap={showBasemap}
@@ -175,7 +214,9 @@ export default function App() {
             onLayerChange={setLayer}
             onBasemapToggle={setBasemap}
           />
-          <div className="scene-hint">拖拽旋转 · 滚轮缩放 · 右键平移 · 点击地块查看</div>
+          <div className="scene-hint">
+            拖拽/单指旋转 · 滚轮/双指缩放 · 点击/轻点选中 · 快捷键 1–6 切图层 · Esc 取消选中
+          </div>
 
           {webglOk && loading && (
             <div className="overlay">

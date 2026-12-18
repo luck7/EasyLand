@@ -206,6 +206,16 @@ cp .env.example .env.local
 - 避免在 `requestAnimationFrame` 回调里分配新对象（复用临时向量/矩阵）。
 - 贴图尺寸按需压缩（建议 ≤ 2048px），几何体合并静态部分。
 - 目标：中端笔记本上 60 FPS；性能回归用浏览器 Performance 面板对比。
+- **自适应 LOD（`src/three/quality.ts`）**：按 `deviceMemory`/`hardwareConcurrency` 分 low/mid/high 三档，
+  自动调节地形细分（96/128/180）、阴影贴图（1024/2048）、DPR（≤1/1.5/2）与抗锯齿；不要绕过该模块硬编码渲染参数。
+- **draw calls 审计（`src/three/perf.ts`）**：dev 下控制台每 5s 输出 `[EasyLand][perf] fps=… calls=… tris=…`，
+  超过预算（100 calls）会 `console.warn`；调试入口 `window.__easyland` 暴露 `getPerfSample()`（见第 9 节）。
+
+### 5.4 键盘与快捷键
+
+- `1`–`6`：切换六个图层（输入框聚焦时不拦截）；`Esc`：取消选中。
+- 地块列表为 `role=listbox`：`Tab` 聚焦条目，`Enter`/`Space` 选中，聚焦即场景联动悬停。
+- 工具栏/筛选均为原生 `button` + `aria-pressed`；加载/错误/结果数/选中由 `aria-live=polite` 区域播报。
 
 ---
 
@@ -226,23 +236,29 @@ npm run test:coverage     # 覆盖率报告
 
 ### 6.2 端到端测试（Playwright）
 
-- 位置：`tests/e2e/`，命名 `*.spec.ts`。
-- 覆盖关键路径：页面加载 → 3D 画布渲染 → 点击地块 → 信息面板显示 → 视角重置。
-- WebGL 在 CI 无头环境可能不可用：E2E 中对画布只断言存在与非空像素（截图采样），不做精确视觉断言；视觉回归（如需）单独用截图对比并允许阈值。
+- 位置：`tests/e2e/`，命名 `*.spec.ts`：
+  - `smoke.spec.ts` — 页面加载、画布（或 WebGL 降级提示）、工具栏可见
+  - `criticalPath.spec.ts` — **加载 → 拾取 → 面板 → 图层切换** + 搜索空态恢复（ROADMAP 验收路径）
+- **CI**：`.github/workflows/ci.yml` 含独立 `e2e` job（`playwright install --with-deps chromium` 后运行）。
+- WebGL 在 CI 无头环境走 SwiftShader；断言对降级路径兜底（canvas **或** `webgl-fallback`），不做像素级视觉断言。
+- **沙箱/离线环境**：浏览器二进制 CDN 不可达时无法本地跑 e2e；以
+  `tests/unit/criticalPath.test.tsx`（mock WebGL/SceneManager 的 jsdom 集成测试）等价覆盖
+  加载/拾取/面板/图层/键盘/筛选/错误/降级八条关键路径，配合构建 + 模块 HTTP 200 核验。
 
 ```bash
-npx playwright install chromium   # 首次安装浏览器
+npx playwright install chromium   # 首次安装浏览器（需网络可达 Playwright CDN）
 npm run test:e2e
 ```
 
 ### 6.3 测试策略总览
 
-| 层级 | 工具                     | 目标                     | 运行时机      |
-| ---- | ------------------------ | ------------------------ | ------------- |
-| 单元 | Vitest                   | 纯函数、工具、状态逻辑   | 每次提交 / CI |
-| 组件 | Vitest + Testing Library | UI 交互、面板状态        | 每次提交 / CI |
-| E2E  | Playwright               | 关键用户路径             | PR / 发布前   |
-| 手工 | 浏览器 + DevTools        | WebGL 渲染、性能、兼容性 | 每次里程碑    |
+| 层级 | 工具                      | 目标                            | 运行时机              |
+| ---- | ------------------------- | ------------------------------- | --------------------- |
+| 单元 | Vitest                    | 纯函数、工具、状态逻辑          | 每次提交 / CI         |
+| 组件 | Vitest + Testing Library  | UI 交互、面板状态               | 每次提交 / CI         |
+| 集成 | Vitest（mock WebGL/场景） | 关键路径（加载→拾取→面板→图层） | 每次提交 / CI         |
+| E2E  | Playwright                | 真实浏览器关键路径              | CI（e2e job）/ 发布前 |
+| 手工 | 浏览器 + DevTools         | WebGL 渲染、性能、兼容性        | 每次里程碑            |
 
 ---
 
