@@ -93,6 +93,8 @@
   background: rgba(135, 181, 214, 0.35);
   color: #1a2a3a;
   font-size: 15px;
+  /* 纯展示层：永不拦截画布指针事件（防止加载态卡住时吞掉拖拽/缩放） */
+  pointer-events: none;
   z-index: 1;
 }
 

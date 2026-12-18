@@ -40,6 +40,12 @@ describe('useEasyLandStore', () => {
     expect(s.error).toBeNull();
   });
 
+  it('setData clears loading (regression: loading overlay used to stick forever)', () => {
+    expect(useEasyLandStore.getState().loading).toBe(true); // initial
+    useEasyLandStore.getState().setData(mockDistrict, mockBuildings);
+    expect(useEasyLandStore.getState().loading).toBe(false);
+  });
+
   it('selects and clears a parcel', () => {
     useEasyLandStore.getState().selectParcel('p1');
     expect(useEasyLandStore.getState().selectedParcelId).toBe('p1');
