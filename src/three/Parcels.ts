@@ -112,6 +112,10 @@ export class Parcels {
         const span = Math.max(eMax - eMin, 1e-9);
         return sampleGradient(GRADIENTS.elevation, (meta.elevation - eMin) / span);
       }
+      case 'heat':
+      case 'isochrone':
+        // 热力/等时圈模式下地块保持用途底色，由覆盖层负责表达
+        return LAND_USE_COLORS[meta.landUse];
     }
   }
 

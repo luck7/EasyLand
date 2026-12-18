@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createDataSource } from './data/dataSource';
+import { loadDemHeightField } from './data/dem';
+import { applyHeightField } from './data/normalize';
 import { useEasyLandStore } from './state/store';
 import { SceneManager } from './three/SceneManager';
+import { heightField, type HeightAt } from './utils/heightfield';
 import { isWebGLAvailable } from './utils/webgl';
 import { Legend } from './ui/Legend';
 import { ParcelInfoCard } from './ui/ParcelInfoCard';
@@ -9,10 +12,22 @@ import { ParcelList } from './ui/ParcelList';
 import { Toolbar } from './ui/Toolbar';
 import './App.css';
 
+/** DEM 栅格覆盖范围与高度映射（与程序化 heightField 同域，可无缝互换） */
+const DEM_BOUNDS = {
+  minX: -230,
+  maxX: 230,
+  minZ: -230,
+  maxZ: 230,
+  minH: 0.5,
+  maxH: 15.5,
+};
+
 export default function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const managerRef = useRef<SceneManager | null>(null);
   const [webglOk] = useState(() => isWebGLAvailable());
+  const [heightAt, setHeightAt] = useState<HeightAt | null>(null);
+  const tileUrl = import.meta.env.VITE_MAP_TILE_URL || '';
 
   const loading = useEasyLandStore((s) => s.loading);
   const error = useEasyLandStore((s) => s.error);
@@ -26,9 +41,12 @@ export default function App() {
   const layer = useEasyLandStore((s) => s.layer);
   const search = useEasyLandStore((s) => s.search);
   const landUseFilter = useEasyLandStore((s) => s.landUseFilter);
+  const showBasemap = useEasyLandStore((s) => s.showBasemap);
+  const scoresByParcel = useEasyLandStore((s) => s.scoresByParcel);
   const setLayer = useEasyLandStore((s) => s.setLayer);
   const setSearch = useEasyLandStore((s) => s.setSearch);
   const setLandUseFilter = useEasyLandStore((s) => s.setLandUseFilter);
+  const setBasemap = useEasyLandStore((s) => s.setBasemap);
   const selectParcel = useEasyLandStore((s) => s.selectParcel);
   const setHovered = useEasyLandStore((s) => s.setHovered);
 
@@ -62,12 +80,18 @@ export default function App() {
     store.setLoading(true);
     const load = async () => {
       try {
+        // DEM 优先（VITE_DEM_URL），失败/未配置回退程序化高度场（混合策略）
+        const dem = await loadDemHeightField(import.meta.env.VITE_DEM_URL, DEM_BOUNDS);
+        const h = dem ?? heightField;
         const ds = createDataSource();
         const districts = await ds.getDistricts();
         const first = districts[0];
         if (!first) throw new Error('没有可用区域数据');
         const buildingLists = await Promise.all(first.parcels.map((p) => ds.getBuildings(p.id)));
-        if (!cancelled) store.setData(first, buildingLists.flat());
+        if (!cancelled) {
+          setHeightAt(() => h);
+          store.setData(applyHeightField(first, h), buildingLists.flat());
+        }
       } catch (e) {
         if (!cancelled) store.setError(e instanceof Error ? e.message : String(e));
       }
@@ -78,44 +102,53 @@ export default function App() {
     };
   }, []);
 
-  // 2) 场景创建（数据就绪 + WebGL 可用后）
+  // 2) 场景创建（数据 + 高度场就绪 + WebGL 可用后）
   useEffect(() => {
     const el = canvasRef.current;
-    if (!el || !district || !webglOk) return;
+    if (!el || !district || !heightAt || !webglOk) return;
     const manager = new SceneManager(el, {
       parcels: district.parcels,
       buildings,
+      heightAt,
+      scores: useEasyLandStore.getState().scoresByParcel,
       onParcelSelect: (id) => useEasyLandStore.getState().selectParcel(id),
       onParcelHover: (id) => useEasyLandStore.getState().setHovered(id),
     });
     managerRef.current = manager;
-    // 应用当前图层（创建后同步初始状态）
+    // 应用当前图层与底图开关（创建后同步初始状态）
     manager.setLayerMode(useEasyLandStore.getState().layer);
+    const bm = useEasyLandStore.getState().showBasemap;
+    manager.setBasemap(bm && tileUrl ? tileUrl : null);
     return () => {
       manager.dispose();
       managerRef.current = null;
     };
-  }, [district, buildings, webglOk]);
+  }, [district, buildings, heightAt, webglOk, tileUrl]);
 
   // 3) 选中状态 → 场景高亮
   useEffect(() => {
     managerRef.current?.setSelectedParcel(selectedParcelId);
-  }, [selectedParcelId, district]);
+  }, [selectedParcelId, district, heightAt]);
 
   // 4) 悬停状态 → 场景高亮（场景 hover 也写入 store，形成双向）
   useEffect(() => {
     managerRef.current?.setHoveredParcel(hoveredParcelId);
-  }, [hoveredParcelId, district]);
+  }, [hoveredParcelId, district, heightAt]);
 
   // 5) 图层 → 场景着色
   useEffect(() => {
     managerRef.current?.setLayerMode(layer);
-  }, [layer, district]);
+  }, [layer, district, heightAt]);
 
   // 6) 搜索/筛选 → 场景淡化
   useEffect(() => {
     managerRef.current?.setFilteredOut(filteredOutIds);
-  }, [filteredOutIds, district]);
+  }, [filteredOutIds, district, heightAt]);
+
+  // 7) 底图开关 → 瓦片层（URL 未配置时保持关闭）
+  useEffect(() => {
+    managerRef.current?.setBasemap(showBasemap && tileUrl ? tileUrl : null);
+  }, [showBasemap, tileUrl, district, heightAt]);
 
   const selected = selectedParcelId ? (parcelsById[selectedParcelId] ?? null) : null;
   const selectedAmenities = selectedParcelId ? (amenitiesByParcel[selectedParcelId] ?? []) : [];
@@ -135,7 +168,13 @@ export default function App() {
       <main className="app-main">
         <div className="scene-wrap">
           <div ref={canvasRef} className="scene-container" data-testid="scene-container" />
-          <Toolbar layer={layer} onLayerChange={setLayer} />
+          <Toolbar
+            layer={layer}
+            showBasemap={showBasemap}
+            basemapAvailable={!!tileUrl}
+            onLayerChange={setLayer}
+            onBasemapToggle={setBasemap}
+          />
           <div className="scene-hint">拖拽旋转 · 滚轮缩放 · 右键平移 · 点击地块查看</div>
 
           {webglOk && loading && (
@@ -161,6 +200,7 @@ export default function App() {
             parcel={selected}
             buildingCount={selected ? (buildingsPerParcel[selected.id] ?? 0) : 0}
             amenities={selectedAmenities}
+            score={selectedParcelId ? scoresByParcel[selectedParcelId] : undefined}
             onClear={() => selectParcel(null)}
           />
           <ParcelList
@@ -170,12 +210,13 @@ export default function App() {
             search={search}
             landUseFilter={landUseFilter}
             availableUses={availableUses}
+            scores={scoresByParcel}
             onSearch={setSearch}
             onFilterChange={setLandUseFilter}
             onHover={setHovered}
             onSelect={handleListSelect}
           />
-          <Legend layer={layer} parcels={parcels} />
+          <Legend layer={layer} parcels={parcels} scores={scoresByParcel} />
         </aside>
       </main>
     </div>
