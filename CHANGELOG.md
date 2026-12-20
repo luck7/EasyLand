@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### 新增（Phase 5 · 扩展）
+
+- 本地档案（localStorage 昵称级，无服务器同步）+ 收藏地块 + 仅收藏过滤；收藏/试算/对比随档案分组持久化
+- 状态分享链接：`#p=…&l=…&s=…&f=…&c=…` 全量编码（默认值省略、搜索 64 字符/对比 3 条截断），打开页面即还原
+- 方案对比面板：≤3 地块分项贡献对照（得分 × 权重 = 贡献）、最优列高亮
+- 体量试算：建筑密度/楼层滑杆 → 容积率、估算人口、限高提示 + 3D 透明体量预览盒（√覆盖占地、层高 3.2 m）
+- 导出：报告 PNG（canvas 画布绘制，中文系统字体）、打印/PDF（`@media print`）、场景截图（WebGL `toDataURL`）
+- PWA：`vite-plugin-pwa`（precache 应用外壳、数据 CacheFirst、manifest + 192/512/maskable 图标）、移动端触控目标与刘海安全区优化
+- 测试：+36（share/persist/massing/report/store/UI/phase5Flow 全链路），e2e 新增 `phase5.spec.ts`
+
 ### 新增（Phase 4 · 打磨与发布）
 
 - 自适应 LOD 质量分层（`three/quality.ts`）：按设备内存/核心数调节地形细分、阴影贴图、DPR、抗锯齿

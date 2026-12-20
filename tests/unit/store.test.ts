@@ -19,7 +19,13 @@ describe('useEasyLandStore', () => {
       search: '',
       landUseFilter: 'all',
       showBasemap: false,
+      profile: null,
+      favorites: [],
+      favoritesOnly: false,
+      compareIds: [],
+      massing: null,
     });
+    localStorage.clear(); // Phase 5 持久化隔离
   });
 
   it('defaults to landUse layer, no selection, empty filter', () => {
@@ -93,5 +99,78 @@ describe('useEasyLandStore', () => {
     useEasyLandStore.getState().setError('boom');
     expect(useEasyLandStore.getState().error).toBe('boom');
     expect(useEasyLandStore.getState().loading).toBe(false);
+  });
+
+  it('local profile: set persists, clear removes, favorites switch per profile', () => {
+    const st = useEasyLandStore.getState();
+    st.setProfile('小林');
+    expect(useEasyLandStore.getState().profile?.name).toBe('小林');
+    expect(localStorage.getItem('easyland:v1:profile')).toContain('小林');
+
+    useEasyLandStore.getState().toggleFavorite('parcel-1');
+    useEasyLandStore.getState().toggleFavorite('parcel-2');
+    expect(useEasyLandStore.getState().favorites).toEqual(['parcel-1', 'parcel-2']);
+    expect(localStorage.getItem('easyland:v1:fav:小林')).toContain('parcel-2');
+
+    useEasyLandStore.getState().setProfile('访客');
+    expect(useEasyLandStore.getState().favorites).toEqual([]);
+    useEasyLandStore.getState().setProfile('小林');
+    expect(useEasyLandStore.getState().favorites).toEqual(['parcel-1', 'parcel-2']);
+
+    useEasyLandStore.getState().setProfile(null);
+    expect(useEasyLandStore.getState().profile).toBeNull();
+    expect(localStorage.getItem('easyland:v1:profile')).toBeNull();
+  });
+
+  it('toggleFavorite dedupes and toggles off', () => {
+    useEasyLandStore.getState().toggleFavorite('p1');
+    useEasyLandStore.getState().toggleFavorite('p1');
+    expect(useEasyLandStore.getState().favorites).toEqual([]);
+    useEasyLandStore.getState().toggleFavorite('p1');
+    expect(useEasyLandStore.getState().favorites).toEqual(['p1']);
+  });
+
+  it('favoritesOnly is a plain toggle', () => {
+    useEasyLandStore.getState().setFavoritesOnly(true);
+    expect(useEasyLandStore.getState().favoritesOnly).toBe(true);
+  });
+
+  it('compare caps at 3 and supports remove/clear', () => {
+    const st = useEasyLandStore.getState();
+    st.toggleCompare('a');
+    st.toggleCompare('b');
+    st.toggleCompare('c');
+    st.toggleCompare('d'); // 超限忽略
+    expect(useEasyLandStore.getState().compareIds).toEqual(['a', 'b', 'c']);
+    st.toggleCompare('a');
+    expect(useEasyLandStore.getState().compareIds).toEqual(['b', 'c']);
+    st.toggleCompare('d');
+    expect(useEasyLandStore.getState().compareIds).toEqual(['b', 'c', 'd']);
+    useEasyLandStore.getState().clearCompare();
+    expect(useEasyLandStore.getState().compareIds).toEqual([]);
+  });
+
+  it('massing: init/update clamps; selection change closes, same selection keeps', () => {
+    const st = useEasyLandStore.getState();
+    st.selectParcel('parcel-1');
+    st.initMassing('parcel-1');
+    expect(useEasyLandStore.getState().massing).toMatchObject({
+      parcelId: 'parcel-1',
+      coverageRatio: 0.35,
+      floors: 6,
+    });
+
+    useEasyLandStore.getState().updateMassing({ floors: 999, coverageRatio: 0.9 });
+    expect(useEasyLandStore.getState().massing!.floors).toBe(30);
+    expect(useEasyLandStore.getState().massing!.coverageRatio).toBe(0.6);
+
+    useEasyLandStore.getState().selectParcel('parcel-1'); // 同地块保留
+    expect(useEasyLandStore.getState().massing).not.toBeNull();
+    useEasyLandStore.getState().selectParcel('parcel-2'); // 换地块收起
+    expect(useEasyLandStore.getState().massing).toBeNull();
+    expect(() => useEasyLandStore.getState().updateMassing({ floors: 3 })).not.toThrow();
+    useEasyLandStore.getState().initMassing('parcel-2');
+    useEasyLandStore.getState().closeMassing();
+    expect(useEasyLandStore.getState().massing).toBeNull();
   });
 });

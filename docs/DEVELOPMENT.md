@@ -227,6 +227,7 @@ cp .env.example .env.local
 - 覆盖重点：`utils/geo.ts` 坐标转换、`utils/format.ts` 格式化、`data/` 数据校验、`state/store.ts` 状态逻辑、UI 组件交互（Testing Library）。
 - three.js 渲染本身不做像素级单测；对场景逻辑做可测性设计（如把地形高度函数、拾取逻辑抽成纯函数单测）。
 - 覆盖率门槛（CI）：行覆盖 ≥ 80%（`utils/`、`data/`、`state/`），UI 组件按关键路径覆盖。阈值写在 `vitest.config.ts` 的 `coverage.thresholds`。
+- Phase 5 模块专测：`share.test.ts`（hash 编解码往返/容错/截断）、`persist.test.ts`（档案与收藏按 profile 分组）、`massing.test.ts`（试算公式与钳制）、`report.test.ts`（报告模型 + mock 2D canvas 绘制）、`phase5Flow.test.tsx`（建档→收藏→分享→hash 恢复→对比→试算→导出降级全链路）。
 
 ```bash
 npm run test              # 单次运行
@@ -239,6 +240,7 @@ npm run test:coverage     # 覆盖率报告
 - 位置：`tests/e2e/`，命名 `*.spec.ts`：
   - `smoke.spec.ts` — 页面加载、画布（或 WebGL 降级提示）、工具栏可见
   - `criticalPath.spec.ts` — **加载 → 拾取 → 面板 → 图层切换** + 搜索空态恢复（ROADMAP 验收路径）
+  - `phase5.spec.ts` — 本地档案 → 收藏 → 对比 → 体量试算滑杆 → 分享链接 → 仅收藏过滤；hash 恢复（图层/筛选）
 - **CI**：`.github/workflows/ci.yml` 含独立 `e2e` job（`playwright install --with-deps chromium` 后运行）。
 - WebGL 在 CI 无头环境走 SwiftShader；断言对降级路径兜底（canvas **或** `webgl-fallback`），不做像素级视觉断言。
 - **沙箱/离线环境**：浏览器二进制 CDN 不可达时无法本地跑 e2e；以
@@ -270,6 +272,7 @@ npm run preview   # 本地预览 dist/（http://localhost:4173）
 ```
 
 - 构建产物为纯静态文件，可直接部署到任意静态托管（Nginx、对象存储、GitHub Pages 等）。
+- **PWA 产物**（`vite-plugin-pwa`）：`dist/sw.js`（precache 应用外壳 + `easyland-data` 运行时缓存）、`dist/manifest.webmanifest`、`dist/registerSW.js`；dev 模式不注册 Service Worker。图标由 `python3 scripts/generate_icons.py` 确定性生成到 `public/icons/`（192/512/maskable）。
 - 部署前检查：`dist/index.html` 可访问、静态资源相对路径正确、`.env` 生产变量通过托管平台注入而非打包进仓库。
 
 ---

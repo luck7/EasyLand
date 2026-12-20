@@ -1,5 +1,12 @@
 import { heightField, type HeightAt } from '../utils/heightfield';
-import type { Building, District, GeoPolygon, LandParcel, LandUse } from './types';
+import {
+  LAND_USES,
+  type Building,
+  type District,
+  type GeoPolygon,
+  type LandParcel,
+  type LandUse,
+} from './types';
 import { ringArea } from '../utils/geometry';
 
 /**
@@ -39,16 +46,6 @@ export interface NormalizedDataset {
   buildings: Building[];
   dropped: string[];
 }
-
-const LAND_USES: LandUse[] = [
-  'residential',
-  'commercial',
-  'park',
-  'school',
-  'hospital',
-  'transport',
-  'other',
-];
 
 function toNumber(v: unknown): number {
   const n = typeof v === 'string' ? Number(v) : v;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { LivabilityScore } from '../data/livability';
 import type { Building, LandParcel } from '../data/types';
-import { polygonCentroid } from '../utils/geometry';
+import { polygonCentroid, ringBBox } from '../utils/geometry';
 import { heightField, type HeightAt } from '../utils/heightfield';
 import { Buildings } from './Buildings';
 import { Controls } from './Controls';
@@ -62,6 +62,9 @@ export class SceneManager {
   private readonly stats = { fps: 0, calls: 0, triangles: 0 };
   private lastAuditAt = 0;
   private readonly centroids = new Map<string, THREE.Vector3>();
+  /** 地块 bbox：中心 + 边长（体量试算预览盒 footprint） */
+  private readonly footprints = new Map<string, { cx: number; cz: number; w: number; d: number }>();
+  private massingMesh: THREE.Mesh | null = null;
   private readonly heightAt: HeightAt;
   private readonly geoAnchor: GeoAnchor;
   private readonly tileBBox: { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -149,6 +152,13 @@ export class SceneManager {
     for (const parcel of options.parcels) {
       const [cx, cz] = polygonCentroid(parcel.geometry.ring);
       this.centroids.set(parcel.id, new THREE.Vector3(cx, 0, cz));
+      const [minX, minZ, maxX, maxZ] = ringBBox(parcel.geometry.ring);
+      this.footprints.set(parcel.id, {
+        cx: (minX + maxX) / 2,
+        cz: (minZ + maxZ) / 2,
+        w: Math.max(maxX - minX, 1),
+        d: Math.max(maxZ - minZ, 1),
+      });
     }
     this.renderer.domElement.addEventListener('pointerdown', this.cancelFocus);
 
@@ -289,6 +299,57 @@ export class SceneManager {
     this.renderer.setSize(w, h);
   }
 
+  /**
+   * 体量试算 3D 预览：在地块上放置半透明盒子。
+   * 尺寸 = bbox × √coverage（面积占比等价），高度 = 楼层 × 3.2，底面贴合高度场。
+   */
+  setMassingPreview(
+    parcelId: string | null,
+    opts?: { coverageRatio: number; heightM: number },
+  ): void {
+    if (!parcelId || !opts) {
+      if (this.massingMesh) this.massingMesh.visible = false;
+      return;
+    }
+    const fp = this.footprints.get(parcelId);
+    if (!fp) {
+      if (this.massingMesh) this.massingMesh.visible = false;
+      return;
+    }
+    if (!this.massingMesh) {
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+      });
+      this.massingMesh = new THREE.Mesh(geo, mat);
+      this.massingMesh.name = 'massing-preview';
+      this.massingMesh.visible = false;
+      this.massingMesh.renderOrder = 3;
+      this.scene.add(this.massingMesh);
+    }
+    const scale = Math.sqrt(Math.min(0.6, Math.max(0.05, opts.coverageRatio)));
+    const w = fp.w * scale;
+    const d = fp.d * scale;
+    const h = Math.max(opts.heightM, 0.5);
+    const groundY = this.heightAt(fp.cx, fp.cz);
+    this.massingMesh.scale.set(w, h, d);
+    this.massingMesh.position.set(fp.cx, groundY + h / 2 + 0.1, fp.cz);
+    this.massingMesh.visible = true;
+  }
+
+  /** 当前帧截图（先同步渲染再读 drawingBuffer，避免空帧）；不可用返回 null */
+  captureScreenshot(): string | null {
+    try {
+      this.renderer.render(this.scene, this.camera);
+      return this.renderer.domElement.toDataURL('image/png');
+    } catch {
+      return null;
+    }
+  }
+
   /** 释放全部 WebGL 资源，避免 HMR/卸载时显存泄漏 */
   dispose(): void {
     if (this.disposed) return;
@@ -305,6 +366,12 @@ export class SceneManager {
     this.tileLayer?.dispose();
     this.terrain.dispose();
     this.lighting.dispose();
+    if (this.massingMesh) {
+      this.massingMesh.geometry.dispose();
+      (this.massingMesh.material as THREE.Material).dispose();
+      this.massingMesh.removeFromParent();
+      this.massingMesh = null;
+    }
     this.scene.clear();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
