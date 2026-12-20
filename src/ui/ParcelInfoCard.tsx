@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { formatArea } from '../utils/format';
 import type { AmenityRef } from '../data/amenities';
 import type { LivabilityScore } from '../data/livability';
@@ -10,6 +11,18 @@ interface ParcelInfoCardProps {
   amenities: AmenityRef[];
   /** 宜居评分模型 v1（含分项）；缺省时回退展示 mock 分值 */
   score?: LivabilityScore;
+  isFavorite?: boolean;
+  isCompared?: boolean;
+  /** 对比集合已满（3）且当前未加入 → 禁用加入按钮 */
+  compareFull?: boolean;
+  /** 体量试算面板是否展开（当前地块） */
+  massingOpen?: boolean;
+  /** 分享链接（App 依据当前图层/筛选状态计算） */
+  shareUrl?: string | null;
+  onToggleFavorite?: () => void;
+  onToggleCompare?: () => void;
+  onToggleMassing?: () => void;
+  onShare?: () => void;
   onClear: () => void;
 }
 
@@ -19,8 +32,40 @@ export function ParcelInfoCard({
   buildingCount,
   amenities,
   score,
+  isFavorite = false,
+  isCompared = false,
+  compareFull = false,
+  massingOpen = false,
+  shareUrl = null,
+  onToggleFavorite,
+  onToggleCompare,
+  onToggleMassing,
+  onShare,
   onClear,
 }: ParcelInfoCardProps) {
+  // 分享回执（剪贴板在部分环境不可用 → 永远展示可手动复制的链接）
+  const [shareInfo, setShareInfo] = useState<{ url: string; copied: boolean | null } | null>(null);
+  useEffect(() => {
+    setShareInfo(null); // 换选中地块后收起分享回执
+  }, [parcel?.id]);
+
+  const handleShare = () => {
+    if (!shareUrl) return;
+    onShare?.();
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(shareUrl).then(
+          () => setShareInfo({ url: shareUrl, copied: true }),
+          () => setShareInfo({ url: shareUrl, copied: false }),
+        );
+        return;
+      }
+    } catch {
+      // 落到手动复制
+    }
+    setShareInfo({ url: shareUrl, copied: null });
+  };
+
   if (!parcel) {
     return (
       <section>
@@ -41,6 +86,61 @@ export function ParcelInfoCard({
             取消选中
           </button>
         </div>
+
+        <div className="parcel-actions" role="group" aria-label="地块操作">
+          <button
+            type="button"
+            aria-pressed={isFavorite}
+            onClick={onToggleFavorite}
+            title="收藏到本地档案"
+          >
+            {isFavorite ? '★ 已收藏' : '☆ 收藏'}
+          </button>
+          <button
+            type="button"
+            aria-pressed={isCompared}
+            disabled={!isCompared && compareFull}
+            onClick={onToggleCompare}
+            title={compareFull && !isCompared ? '对比集合已满（最多 3 块）' : '加入方案对比'}
+          >
+            {isCompared ? '⇄ 移出对比' : '⇄ 加入对比'}
+          </button>
+          <button
+            type="button"
+            aria-pressed={massingOpen}
+            disabled={!onToggleMassing}
+            onClick={onToggleMassing}
+            title="自定义密度/楼层试算"
+          >
+            ◧ 体量试算
+          </button>
+          <button
+            type="button"
+            disabled={!shareUrl}
+            onClick={handleShare}
+            title="生成含当前状态的分享链接"
+          >
+            ↗ 分享
+          </button>
+        </div>
+        {shareInfo && (
+          <div className="share-reveal" data-testid="share-reveal">
+            <input
+              type="text"
+              readOnly
+              value={shareInfo.url}
+              aria-label="分享链接"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <span className="hint" role="status">
+              {shareInfo.copied === true
+                ? '已复制'
+                : shareInfo.copied === false
+                  ? '复制失败，请手动复制'
+                  : '请手动复制'}
+            </span>
+          </div>
+        )}
         <dl>
           <div>
             <dt>用途</dt>

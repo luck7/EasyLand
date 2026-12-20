@@ -6,6 +6,17 @@
 export type LandUse =
   'residential' | 'commercial' | 'park' | 'school' | 'hospital' | 'transport' | 'other';
 
+/** 合法用地类型（校验与筛选共用） */
+export const LAND_USES: LandUse[] = [
+  'residential',
+  'commercial',
+  'park',
+  'school',
+  'hospital',
+  'transport',
+  'other',
+];
+
 export interface GeoPolygon {
   /** 经纬度坐标环 [[lng, lat], ...] */
   ring: [number, number][];

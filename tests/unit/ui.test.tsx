@@ -5,6 +5,10 @@ import { Legend } from '../../src/ui/Legend';
 import { ParcelList } from '../../src/ui/ParcelList';
 import { ParcelInfoCard } from '../../src/ui/ParcelInfoCard';
 import { mockParcels } from '../../src/data/mockData';
+import { ProfileBar } from '../../src/ui/ProfileBar';
+import { MassingPanel } from '../../src/ui/MassingPanel';
+import { ComparePanel } from '../../src/ui/ComparePanel';
+import { ExportMenu } from '../../src/ui/ExportMenu';
 
 describe('Toolbar', () => {
   const base = {
@@ -216,5 +220,161 @@ describe('ParcelInfoCard', () => {
     expect(breakdown.querySelector('.score-row')!.getAttribute('title')).toContain(
       '周边 4 个设施平均 120 m',
     );
+  });
+});
+
+describe('ProfileBar (local profile)', () => {
+  it('creates profile via form and shows name + favorite count', () => {
+    const onSet = vi.fn();
+    const { rerender } = render(
+      <ProfileBar
+        profile={null}
+        favoriteCount={0}
+        onSetProfile={onSet}
+        onClearProfile={() => {}}
+      />,
+    );
+    const input = screen.getByLabelText('档案昵称');
+    fireEvent.change(input, { target: { value: '小林' } });
+    fireEvent.submit(screen.getByRole('form', { name: '建立本地档案' }));
+    expect(onSet).toHaveBeenCalledWith('小林');
+
+    rerender(
+      <ProfileBar
+        profile={{ name: '小林' }}
+        favoriteCount={3}
+        onSetProfile={onSet}
+        onClearProfile={() => {}}
+      />,
+    );
+    expect(screen.getByText('小林')).toBeInTheDocument();
+    expect(screen.getByText('★ 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '退出' }));
+  });
+});
+
+describe('MassingPanel (体量试算)', () => {
+  const parcel = mockParcels[0]!;
+  const massing = { parcelId: parcel.id, coverageRatio: 0.35, floors: 6 };
+
+  it('renders computed results and emits slider changes', () => {
+    const onChange = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <MassingPanel parcel={parcel} massing={massing} onChange={onChange} onClose={onClose} />,
+    );
+    expect(screen.getByTestId('massing-panel')).toHaveTextContent('容积率');
+    const floorsSlider = screen.getByRole('slider', { name: /楼层/ });
+    const coverageSlider = screen.getByRole('slider', { name: /建筑密度/ });
+    expect(floorsSlider).toBeInTheDocument();
+
+    fireEvent.change(coverageSlider, { target: { value: '0.5' } });
+    expect(onChange).toHaveBeenCalledWith({ coverageRatio: 0.5 });
+    fireEvent.change(floorsSlider, { target: { value: '12' } });
+    expect(onChange).toHaveBeenCalledWith({ floors: 12 });
+
+    fireEvent.click(screen.getByRole('button', { name: '收起' }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('shows non-residential population as dash', () => {
+    const commercial = mockParcels.find((p) => p.landUse === 'commercial')!;
+    render(
+      <MassingPanel
+        parcel={commercial}
+        massing={{ parcelId: commercial.id, coverageRatio: 0.4, floors: 4 }}
+        onChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('massing-panel')).toHaveTextContent('非住宅');
+  });
+});
+
+describe('ComparePanel (方案对比)', () => {
+  const items = [
+    {
+      id: 'p1',
+      name: 'A 地块',
+      landUse: 'residential' as const,
+      score: 70,
+      components: [{ label: '配套距离', score: 80, weight: 0.4, contribution: 32 }],
+      areaSqm: 2000,
+      buildingCount: 10,
+      amenityCount: 3,
+      elevationM: 8,
+    },
+    {
+      id: 'p2',
+      name: 'B 地块',
+      landUse: 'park' as const,
+      score: 90,
+      components: [{ label: '配套距离', score: 60, weight: 0.4, contribution: 24 }],
+      areaSqm: 3000,
+      buildingCount: 0,
+      amenityCount: 5,
+      elevationM: 6,
+    },
+  ];
+
+  it('renders metric table, highlights best score, emits remove/clear/select', () => {
+    const onRemove = vi.fn();
+    const onClear = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <ComparePanel items={items} onRemove={onRemove} onClear={onClear} onSelect={onSelect} />,
+    );
+
+    expect(screen.getByTestId('compare-panel')).toHaveTextContent('宜居总分');
+    expect(screen.getByText('80 × 0.4 = 32')).toBeInTheDocument();
+    // 最高分列高亮
+    const bestHeaders = document.querySelectorAll('thead th.best');
+    expect(bestHeaders).toHaveLength(1);
+    expect(bestHeaders[0]).toHaveTextContent('B 地块');
+
+    fireEvent.click(screen.getByRole('button', { name: 'B 地块' }));
+    expect(onSelect).toHaveBeenCalledWith('p2');
+    fireEvent.click(screen.getByRole('button', { name: '移出对比 B 地块' }));
+    expect(onRemove).toHaveBeenCalledWith('p2');
+    fireEvent.click(screen.getByRole('button', { name: '清空对比' }));
+    expect(onClear).toHaveBeenCalled();
+  });
+
+  it('returns null with no items and hints with single item', () => {
+    const { rerender } = render(
+      <ComparePanel items={[]} onRemove={() => {}} onClear={() => {}} onSelect={() => {}} />,
+    );
+    expect(screen.queryByTestId('compare-panel')).not.toBeInTheDocument();
+    rerender(
+      <ComparePanel
+        items={[items[0]!]}
+        onRemove={() => {}}
+        onClear={() => {}}
+        onSelect={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('compare-panel')).toHaveTextContent('再从详情卡片');
+  });
+});
+
+describe('ExportMenu', () => {
+  it('disables unavailable actions and reports status', () => {
+    const noop = vi.fn();
+    render(
+      <ExportMenu
+        canSceneShot={false}
+        canReport={true}
+        status="报告图片已导出"
+        onExportReportPng={noop}
+        onExportSceneShot={noop}
+        onPrint={noop}
+      />,
+    );
+    expect(screen.getByRole('button', { name: '报告图片' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '场景截图' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '打印/PDF' })).toBeEnabled();
+    expect(screen.getByRole('status')).toHaveTextContent('报告图片已导出');
+    fireEvent.click(screen.getByRole('button', { name: '报告图片' }));
+    expect(noop).toHaveBeenCalled();
   });
 });

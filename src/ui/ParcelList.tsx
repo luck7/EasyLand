@@ -12,8 +12,11 @@ interface ParcelListProps {
   availableUses: readonly LandUse[];
   /** 宜居评分模型 v1（缺省回退 mock 分值） */
   scores?: Record<string, LivabilityScore>;
+  favorites?: string[];
+  favoritesOnly?: boolean;
   onSearch: (q: string) => void;
   onFilterChange: (use: LandUse | 'all') => void;
+  onFavoritesOnlyChange?: (only: boolean) => void;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
 }
@@ -27,8 +30,11 @@ export function ParcelList({
   landUseFilter,
   availableUses,
   scores,
+  favorites = [],
+  favoritesOnly = false,
   onSearch,
   onFilterChange,
+  onFavoritesOnlyChange,
   onHover,
   onSelect,
 }: ParcelListProps) {
@@ -80,6 +86,15 @@ export function ParcelList({
             {LAND_USE_LABELS[use]}
           </button>
         ))}
+        <button
+          type="button"
+          aria-pressed={favoritesOnly}
+          className={favoritesOnly ? 'active' : ''}
+          onClick={() => onFavoritesOnlyChange?.(!favoritesOnly)}
+          title="只看收藏（本地档案）"
+        >
+          ★ 仅收藏
+        </button>
       </div>
 
       {parcels.length === 0 ? (
@@ -123,7 +138,14 @@ export function ParcelList({
               onMouseLeave={() => onHover(null)}
             >
               <span className="swatch" style={{ background: landUseHex(p.landUse) }} />
-              <span className="name">{p.name}</span>
+              <span className="name">
+                {favorites.includes(p.id) && (
+                  <span className="fav-star" aria-label="已收藏">
+                    ★
+                  </span>
+                )}
+                {p.name}
+              </span>
               <span className="score">{scores?.[p.id]?.total ?? p.livabilityScore} 分</span>
             </li>
           ))}

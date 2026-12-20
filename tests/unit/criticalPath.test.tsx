@@ -14,6 +14,10 @@ vi.mock('../../src/three/SceneManager', () => ({
     setLayerMode() {}
     setFilteredOut() {}
     setBasemap() {}
+    setMassingPreview() {}
+    captureScreenshot() {
+      return null;
+    }
     focusParcel() {}
     dispose() {}
   },
