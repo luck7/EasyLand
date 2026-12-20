@@ -86,7 +86,9 @@ flowchart LR
 
 ## 部署
 
-构建产物为纯静态文件，可部署到任意静态托管（Nginx / 对象存储 / GitHub Pages / Vercel / Netlify）：
+**当前线上部署：[GitHub Pages](https://luck7.github.io/EasyLand/)**（合并到 main 由 `.github/workflows/deploy-pages.yml` 自动构建发布）。
+
+构建产物为纯静态文件，也可部署到任意静态托管（Nginx / 对象存储 / Vercel / Netlify）：
 
 ```bash
 npm run build          # 产物 → dist/
